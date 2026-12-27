@@ -87,7 +87,7 @@ for f in sorted(os.listdir(f"{DUMP}/arena")):
     if f.startswith("map") and int(f[3:-4]) < 2:
         Image.open(f"{DUMP}/arena/{f}").convert("RGB").save(f"{OUT}/Textures/T_Arena_{int(f[3:-4]):02d}.jpg", quality=92)
 for k in ("body", "mask", "head"):
-    Image.open(f"{DUMP}/arena/crowd_{k}.png").save(f"{OUT}/Textures/T_Crowd_{k.title()}.png")
+    Image.open(f"{DUMP}/arena/crowd_{k}.png").convert("RGB" if k == "mask" else "RGBA").save(f"{OUT}/Textures/T_Crowd_{k.title()}.png")
 Image.open(f"{DUMP}/arena/grain.png").convert("RGB").save(f"{OUT}/Textures/T_Ice_Grain.png")
 shutil.copy(f"{DUMP}/arena/crowd.bin", f"{OUT}/Content/Data/crowd.bin")
 shutil.copy(f"{DUMP}/arena/crowd.json", f"{OUT}/Arena/crowd.json")
