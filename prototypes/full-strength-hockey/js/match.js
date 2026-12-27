@@ -36,7 +36,7 @@
       this.users = this.o.users.map((u, i) => Object.assign({ team: 0, p: null, in: {}, was: {}, idle: 0, slot: i, marks: [], aim: null }, u));
       this.dot = K.DOTS[0]; this.pullAsk = [0, 0]; this.changeAsk = [0, 0]; this.lastPoss = -1;
       for (const g of this.goalies) this.sendHome(g);
-      if (this.o.mode === 'shootout') { this.rules.period = 5; this.rules.startShootout(this.rand() < 0.5 ? 0 : 1); this.hear(); } else this.faceoff(K.DOTS[0], true);
+      if (this.o.mode === 'shootout') { this.rules.period = 5; this.rules.startShootout(this.rand() < 0.5 ? 0 : 1); this.hear(); this.next(); } else this.faceoff(K.DOTS[0], true);
     }
     dir(t) { return this.rules.dir(t); }
     level(t) { const mine = this.users.some(u => u.team === t); return this.users.length === 1 ? (mine ? Math.max(1.6, tune.difficulty) : tune.difficulty) : 2; }
@@ -331,7 +331,7 @@
     // ---- one on one: penalty shots and the shootout -------------------------------------------------------------------
     startShot(team, id) {
       const p = this.find(team, id) || this.men[team].filter(q => F.fit(q) && !q.psDone).sort((a, b) => b.a.hands + b.a.acc - a.a.hands - a.a.acc)[0] || this.men[team][0], d = this.dir(team);
-      p.psDone = true; this.shooter = p; this.phase = 'one'; this.phaseT = 0; this.cut++; this.skaters = [p]; p.on = true; this.dropper = null; this.shotOver = null; this.goalNow = null; this.ready = true;
+      p.psDone = true; this.shooter = p; this.phase = 'one'; this.phaseT = 0; this.cut++; this.skaters = [p]; p.on = true; this.dropper = null; this.shotOver = null; this.shotHad = false; this.goalNow = null; this.ready = true;
       this.place(p, -d * 7.5, 0, Math.atan2(d, 0)); p.slot = 'C'; p.legs = 1; p.seen = {}; p.ps = null;
       Object.assign(this.puck, F.makePuck()); this.lastTouch = null;
       for (let t = 0; t < 2; t++) { this.goalies[t] = this.keepers[t][this.net[t]]; this.sendHome(this.goalies[t]); }
@@ -350,7 +350,8 @@
       const p = this.shooter, k = this.puck, d = this.dir(p.team), X = k.x * d, g = this.goalies[1 - p.team];
       if (this.phase === 'one' && this.phaseT > 1.1) { this.phase = 'shot'; this.phaseT = 0; this.shootLive = true; this.ready = false; F.fx('whistle', {}); }
       if (this.phase !== 'shot') return;
-      const gone = !k.owner && !k.held && (k.free > 0.3 && this.lastTouch !== p || k.free > 1.4);
+      if (k.owner === p) this.shotHad = true;
+      const gone = this.shotHad && !k.owner && !k.held && (k.free > 0.3 && this.lastTouch !== p || k.free > 1.4);
       if (X > K.GOAL + 0.3 && !k.inNet || this.phaseT > 16 || gone && (k.vx * d < 1 || k.free > 0.9) || (X < -12 && k.owner)) this.endShot(false);
       if (k.owner === p && k.vx * d < -1.2 && X > 9) { this.back = (this.back || 0) + dt; if (this.back > 0.35) this.endShot(false); } else this.back = 0;
     }
