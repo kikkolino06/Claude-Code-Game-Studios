@@ -50,7 +50,7 @@ public:
   void dropLower() { lowT = 0; }
   std::map<std::string, int> seen;
 private:
-  struct Toast { std::string big, small; Colour c; bool strong; double t, age = 0; };
+  struct Toast { std::string big, under; Colour c; bool strong; double t, age = 0; };
   struct Lower { int team = -1; std::string big, a, b; } low;
   void lower(int team, const std::string& big, const std::string& a, const std::string& b, double secs);
   std::vector<Toast> toasts; double lowT = 0, lowAge = 0, tipT = 0, tipAge = 0; std::string tip, tipId, tag; bool tagOn = false;

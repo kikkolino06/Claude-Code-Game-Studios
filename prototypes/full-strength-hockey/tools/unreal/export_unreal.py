@@ -96,6 +96,7 @@ def material(name, colour=None, normal=None, orm=None, rgb=None, rough=.5, metal
         return n
     if rgb is not None:
         p.inputs["Base Color"].default_value = (*[(v / 255) ** 2.2 for v in rgb], 1)
+    colour, normal, orm = (f if f and os.path.exists(f"{OUT}/Textures/{f}") else None for f in (colour, normal, orm))   # club colours are painted by the game
     if colour:
         t.links.new(tex(colour, False).outputs[0], p.inputs["Base Color"])
     if normal:
@@ -111,9 +112,11 @@ def material(name, colour=None, normal=None, orm=None, rgb=None, rough=.5, metal
 
 
 def mesh(name, rig, pieces, shapes=None):
-    """pieces: (points, normals, uv, triangles, material, {bone: weight array}). shapes: {name: offsets of all points}."""
-    n0, V, N, T, W, MI, UV, mats = 0, [], [], [], {}, [], [], []
-    for p, nr, uv, tri, m, w in pieces:
+    """pieces: (points, normals, uv, triangles, material, {bone: weight array}, and perhaps a second uv for every corner).
+    shapes: {name: offsets of all points}."""
+    n0, V, N, T, W, MI, UV, U2, mats = 0, [], [], [], {}, [], [], [], []
+    for p, nr, uv, tri, m, w, *more in pieces:
+        U2.append(more[0] if more else np.zeros((len(tri) * 3, 2)))
         k = len(p)
         V.append(p); N.append(nr); T.append(np.asarray(tri) + n0); MI += [len(mats)] * len(tri); mats.append(m)
         UV.append(uv if uv is not None else np.full((k, 2), .5))
@@ -128,6 +131,8 @@ def mesh(name, rig, pieces, shapes=None):
     me.polygons.foreach_set("material_index", MI)
     me.polygons.foreach_set("use_smooth", [True] * len(T))
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", UV[T.reshape(-1)].reshape(-1).astype(np.float32))
+    if any(len(q) > 6 for q in pieces):
+        me.uv_layers.new(name="UVMask").data.foreach_set("uv", np.concatenate(U2).reshape(-1).astype(np.float32))
     nb = np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1)
     me.normals_split_custom_set_from_vertices((nb / np.maximum(np.linalg.norm(nb, axis=1, keepdims=True), 1e-9)).tolist())
     o = bpy.data.objects.new(name, me)
@@ -143,8 +148,9 @@ def mesh(name, rig, pieces, shapes=None):
             q = o.shape_key_add(name=k)
             q.data.foreach_set("co", to_b(V + d).reshape(-1).astype(np.float32))
             q.value = 0.0       # new shapes start switched on
-    o.parent = rig
-    o.modifiers.new("Armature", "ARMATURE").object = rig
+    if rig:
+        o.parent = rig
+        o.modifiers.new("Armature", "ARMATURE").object = rig
     return o
 
 
@@ -156,8 +162,41 @@ def dressed(kind, part, m):
         a = (sw * (si == b)).sum(1)
         if a.max() > .002:
             w[BONES[b]] = a
-    p, n, uv, t = arr(g["p"], 3), arr(g["n"], 3), arr(g["uv"], 2), arr(g["i"], 3, "<u4").astype(int)
+    p, n, uv, t = arr(g["p"], 3).astype(float), arr(g["n"], 3), arr(g["uv"], 2), arr(g["i"], 3, "<u4").astype(int)
+    if part == "gear":                                      # the pants: slimmer under the shirt, and gone where nobody can see them
+        pants, y, mid = arr(g["part"])[:, 0] < .5 if arr(g["part"]).ndim > 1 else arr(g["part"]) < .5, p[:, 1].copy(), G["rest"]["hips"]["o"]
+        s = G["geo"][f"{kind}_jersey"]
+        q, rim = arr(s["p"], 3), arr(s["rim"], 4)
+        way = lambda v: ((np.arctan2(v[:, 0] - mid[0], v[:, 2] - mid[2]) / (2 * math.pi) + .5) * 32).astype(int) % 32
+        hem = np.full(32, np.nan)
+        low = (rim[:, 1] < .05) & (rim[:, 2] > .33)
+        for k, v in zip(way(q[low]), (q[:, 1] - rim[:, 1])[low]):
+            hem[k] = v if np.isnan(hem[k]) else (hem[k] + v) / 2
+        hem = np.interp(np.arange(32), np.nonzero(~np.isnan(hem))[0], hem[~np.isnan(hem)], period=32)
+        k = np.clip((y - .79) / .08, 0, 1)
+        p[pants] -= (n * (.034 * k * k * (3 - 2 * k))[:, None])[pants]
+        up = pants & (y - hem[way(p)] > .075)
+        t = t[~up[t].all(1)]
     return p, n, uv, t, m, w
+
+
+MASK_C, MASK_R = np.array([0, 1.546, .180]), np.array([.112, .184, .146])       # as in js/custom.js
+
+
+def goalie_gear():
+    """The goalie's equipment in three pieces, for he wears one of two cages, with the mask's own coordinates: the
+    picture of a mask is wrapped round an egg."""
+    p, n, uv, t, m, w = dressed("goalie", "gear", material("M_Goalie_Gear", "T_PVB_Home_GoalieGear.jpg", "T_Goalie_Gear_N.jpg", "T_Goalie_Gear_ORM.jpg"))
+    d = (p - MASK_C) / MASK_R
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    q = np.stack([np.arctan2(d[:, 0], d[:, 2]) / (2 * math.pi) + .5, .5 + np.arcsin(np.clip(d[:, 1], -1, 1)) / math.pi], 1)
+    part, cage, out = arr(G["geo"]["goalie_gear"]["part"]).astype(int)[t[:, 0]], G["goalie_parts"].index("cage"), []
+    for slot, mine in (("Gear", (part < cage) | (part > cage + 1)), ("Bars", part == cage), ("Eyes", part == cage + 1)):
+        ids, back = np.unique(t[mine], return_inverse=True)
+        c = q[t[mine]]
+        c[:, 1:, 0] -= np.round(c[:, 1:, 0] - c[:, :1, 0])                                               # no triangle runs the long way round
+        out.append((p[ids], n[ids], uv[ids], back.reshape(-1, 3), m if slot == "Gear" else material(f"M_Goalie_{slot}", rgb=(200, 206, 212), rough=.3, metal=1.0), {b: a[ids] for b, a in w.items()}, c.reshape(-1, 2)))
+    return out
 
 
 def eyeball(c, r, side):
@@ -196,7 +235,7 @@ def eye_picture(f):
 BASE = None
 
 
-def head(rig, f, visor=False, hair=True):
+def head(rig, f, hair=True):
     """One face with its eyes, teeth, tongue and hair as one mesh, and the 52 shapes over all of it."""
     global BASE
     BASE = BASE or human.Base()
@@ -239,20 +278,32 @@ def head(rig, f, visor=False, hair=True):
         pieces.append((a["p"] + o, a["n"], None, a["idx"], material(f"M_Hair_{f:02d}", rgb=LK["hair"][f], rough=.55), one(len(a["p"]))))
         for k in faces.ORDER:
             off[k].append(np.zeros((len(a["p"]), 3)))
-    if visor:
-        pieces.append((X["visor_p"] + o, X["visor_n"], None, X["visor_idx"], material("M_Visor", rgb=(40, 48, 52), rough=.04, alpha=.16), one(len(X["visor_p"]))))
-        for k in faces.ORDER:
-            off[k].append(np.zeros((len(X["visor_p"]), 3)))
     return mesh(f"Head_{f:02d}", rig, pieces, {k: np.concatenate(off[k]) for k in faces.ORDER})
 
 
-def stick(rig, kind):
+def visor():
+    o = np.array(G["rest"]["head"]["o"])
+    return X["visor_p"] + o, X["visor_n"], None, X["visor_idx"], material("M_Visor", rgb=(40, 48, 52), rough=.04, alpha=.16), {"head": np.ones(len(X["visor_p"]))}
+
+
+def stick(kind, hand):
+    """A stick by itself, its heel at the middle of the world; hand 1 shoots left, -1 right."""
     g = G["geo"][f"stick_{kind}"]
-    p, n = arr(g["p"], 3), arr(g["n"], 3)
-    r = REST["stick"]
-    uv = arr(g["uv"], 2).copy()
-    uv[:, 0] = (.04 + .92 * (uv[:, 0] % 1)) / (1 if kind == "goalie" else G["decks"])            # a goalie's stick has a picture for each club
-    return mesh("Stick", rig, [(p @ r[:3, :3].T + r[:3, 3] / CM, n @ r[:3, :3].T, uv, arr(g["i"], 3, "<u4").astype(int), material(f"M_Stick_{kind.title()}", "T_PVB_Home_GoalieStick.jpg" if kind == "goalie" else "T_Stick_Skater.jpg", rough=.42), {"stick": np.ones(len(p))})])
+    p, n, uv, t = arr(g["p"], 3).copy(), arr(g["n"], 3).copy(), arr(g["uv"], 2).copy(), arr(g["i"], 3, "<u4").astype(int)
+    if hand < 0:
+        p[:, 2] *= -1
+        n[:, 2] *= -1
+        t = t[:, ::-1]
+        uv[:, 0] = 1 - uv[:, 0]
+    uv[:, 0] = .04 + .92 * (uv[:, 0] % 1)                                                            # the material picks which of the pictures side by side
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    s = bpy.context.scene
+    s.unit_settings.system, s.unit_settings.scale_length = "METRIC", .01
+    name = f"SM_Stick_{kind.title()}_{'L' if hand > 0 else 'R'}"
+    mesh(name, None, [(p, n, uv, t, material(f"M_Stick_{kind.title()}", rgb=(24, 24, 26), rough=.42), {})])
+    f = f"{OUT}/Characters/{name}.fbx"
+    bpy.ops.export_scene.fbx(filepath=f, object_types={"MESH"}, use_mesh_modifiers=False, mesh_smooth_type="FACE", axis_forward="-Z", axis_up="Y", bake_anim=False)
+    print(name, os.path.getsize(f) // 1024, "K", flush=True)
 
 
 def save(name, anim=False):
@@ -302,17 +353,29 @@ def clip(rig, c):
     return world
 
 
+def looks():
+    """What the materials of heads and visors look like, for the game: Content/Data/heads.txt."""
+    rows = [("M_Teeth", (214, 206, 190), .28, 1, "-"), ("M_Tongue", (142, 59, 58), .45, 1, "-"), ("M_Visor", (40, 48, 52), .04, .16, "-")]
+    for f in range(10):
+        rows += [(f"M_Face_{f:02d}", (255, 255, 255), .48, 1, f"T_Face_{f:02d}"), (f"M_Eye_{f:02d}", (255, 255, 255), .06, 1, f"T_Eye_{f:02d}"), (f"M_Hair_{f:02d}", tuple(LK["hair"][f]), .55, 1, "-")]
+    with open(f"{OUT}/Content/Data/heads.txt", "w") as o:
+        o.write("# name, red green blue, roughness, metal, opacity, shines by itself, picture. Made by tools/unreal/export_unreal.py\n")
+        for n, rgb, rough, alpha, pic in rows:
+            o.write(" ".join([n, *(f"{(v / 255) ** 2.2:.4g}" for v in rgb), str(rough), "0", str(alpha), "0", pic]) + "\n")
+
+
 if __name__ == "__main__":
     if WHAT == "people":
+        looks()
         for kind, f, tag in (("skater", 0, "KFF_Home"), ("goalie", 6, "PVB_Home"), ("official", 5, None)):
             K = kind.title()
             rig = scene()
             col = (lambda p: f"T_{tag}_{K}{p}.jpg") if tag else (lambda p: f"T_Official_{p}.jpg")
-            mesh("Body", rig, [dressed(kind, "jersey", material(f"M_{K}_Jersey", col("Jersey"), f"T_{K}_Jersey_N.jpg", f"T_{K}_Jersey_ORM.jpg")), dressed(kind, "gear", material(f"M_{K}_Gear", col("Gear"), f"T_{K}_Gear_N.jpg", f"T_{K}_Gear_ORM.jpg"))])
-            head(rig, f, visor=kind != "goalie", hair=kind != "goalie")
-            if kind != "official":
-                stick(rig, kind)
+            mesh("Body", rig, [dressed(kind, "jersey", material(f"M_{K}_Jersey", col("Jersey"), f"T_{K}_Jersey_N.jpg", f"T_{K}_Jersey_ORM.jpg")), *(goalie_gear() if kind == "goalie" else [dressed(kind, "gear", material(f"M_{K}_Gear", col("Gear"), f"T_{K}_Gear_N.jpg", f"T_{K}_Gear_ORM.jpg")), visor()])])
             save(f"Characters/SK_{K}.fbx")
+        for kind in ("skater", "goalie"):
+            for hand in (1, -1):
+                stick(kind, hand)
     elif WHAT == "heads":
         for f in range(10):
             if f % PART[1] == PART[0]:

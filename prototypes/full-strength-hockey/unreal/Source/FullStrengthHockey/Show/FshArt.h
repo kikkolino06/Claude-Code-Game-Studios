@@ -104,12 +104,16 @@ Image goalieStickPicture(const Kit& kit);
 /** The ice of a home club with all its lines, 64 x 32 metres. rows: paint only these, so several can work at once. */
 void icePicture(Image& out, const Club& home, const std::string& arena, int from, int to);
 /** The art of the home club that lies under the ice; make it once, before icePicture. */
-Image iceArt(const Club& home, const std::string& arena);
-void iceRows(Image& out, const Image& art, int from, int to);
+Image iceArt(const Club& home, const std::string& arena, int width = 2048);
+/** bare: without the lines, for whoever draws those himself. */
+void iceRows(Image& out, const Image& art, int from, int to, bool bare = false);
 
 struct BigMessage { std::string text, sub; int team = 0; double until = -1; };
 Image scoreboardPicture(const Match& W, const std::string& arena, const BigMessage* big, double t);
 Image ribbonPicture(const Match& W);
+/** One of the six banners that hang from the home club's roof. */
+constexpr int kBanners = 6;
+Image bannerPicture(const Club& home, int i);
 
 // ---- the mask shop ------------------------------------------------------------------------------------------------------
 /** One point of a pattern: d is the way out from the middle of the head, in the mask's own space. */

@@ -178,7 +178,7 @@ double Painter::text(const std::string& font, const std::string& s, double x, do
   now = keep; return w;
 }
 void Painter::image(const Image& src, double x, double y, double w, double h) {
-  if (src.empty()) return; const Image* s = &src; Image small; const double grow = std::sqrt(std::fabs(now.a * now.d - now.b * now.c)); while (s->w > w * grow * 2 && s->w > 1) { small = halved(*s); s = &small; }
+  if (src.empty()) return; const Image* s = &src; Image little; const double grow = std::sqrt(std::fabs(now.a * now.d - now.b * now.c)); while (s->w > w * grow * 2 && s->w > 1) { little = halved(*s); s = &little; }
   const double det = now.a * now.d - now.b * now.c; if (std::fabs(det) < 1e-12) return; const P2 c[4] = { now({ x, y }), now({ x + w, y }), now({ x + w, y + h }), now({ x, y + h }) }; double lo[2] = { 1e9, 1e9 }, hi[2] = { -1e9, -1e9 }; for (const P2& q : c) { lo[0] = mind(lo[0], q.x); lo[1] = mind(lo[1], q.y); hi[0] = maxd(hi[0], q.x); hi[1] = maxd(hi[1], q.y); }
   for (int py = static_cast<int>(maxd(clip[1], std::floor(lo[1]))); py < static_cast<int>(mind(clip[3], std::ceil(hi[1]))); py++) for (int px = static_cast<int>(maxd(clip[0], std::floor(lo[0]))); px < static_cast<int>(mind(clip[2], std::ceil(hi[0]))); px++) {
     const double qx = px + 0.5 - now.e, qy = py + 0.5 - now.f, u = ((now.d * qx - now.c * qy) / det - x) / w, v = ((now.a * qy - now.b * qx) / det - y) / h; if (u < 0 || v < 0 || u > 1 || v > 1) continue;

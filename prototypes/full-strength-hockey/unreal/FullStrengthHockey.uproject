@@ -1,11 +1,15 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.8",
+	"EngineAssociation": "5.9",
 	"Category": "Games",
-	"Description": "PROTOTYPE - NOT FOR PRODUCTION. The players, saves and rink of Full Strength Hockey. The first time it opens it builds its own level.",
+	"Description": "PROTOTYPE - NOT FOR PRODUCTION. Full Strength Hockey. The first time it opens it brings in its models and builds its level.",
+	"Modules": [
+		{ "Name": "FullStrengthHockey", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine" ] }
+	],
 	"Plugins": [
 		{ "Name": "PythonScriptPlugin", "Enabled": true },
-		{ "Name": "EditorScriptingUtilities", "Enabled": true, "Optional": true }
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "Optional": true },
+		{ "Name": "ProceduralMeshComponent", "Enabled": true }
 	],
 	"TargetPlatforms": [ "Windows" ]
 }

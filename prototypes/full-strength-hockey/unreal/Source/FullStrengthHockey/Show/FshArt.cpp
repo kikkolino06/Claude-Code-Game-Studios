@@ -250,17 +250,17 @@ Ink rinkLines(double x, double z, double px) {
 }
 constexpr double IX = 64, IZ = 32;                                                     // what the picture covers, in metres
 } // namespace
-Image iceArt(const Club& T, const std::string& arena) { // laid straight on the plan of the rink
-  Image m(2048, 1024); Painter p(m); const double s = m.w / IX; const Kit& k = T.home; const auto at = [&](double x, double z) { return P2{ (x + IX / 2) * s, (z + IZ / 2) * s }; };
+Image iceArt(const Club& T, const std::string& arena, int width) { // laid straight on the plan of the rink
+  Image m(width, width / 2); Painter p(m); const double s = m.w / IX; const Kit& k = T.home; const auto at = [&](double x, double z) { return P2{ (x + IX / 2) * s, (z + IZ / 2) * s }; };
   { const P2 c = at(0, 0); drawCrest(p, T.crest, k, c.x, c.y, 3.8 * s * 0.957, lum(k.base) < 0.2 ? mixRgb(k.trim, 0xffffff, 0.15) : k.line); }
   const auto word = [&](const std::string& t, double x, double z, double w, double size, uint32_t c, const char* font) { const P2 q = at(x, z); fitText(p, font, upper(t), q.x, q.y, size * s, Colour::hex(c), w * 0.94 * s); };
   const uint32_t second = lum(k.trim) > 0.75 ? mixRgb(k.trim, k.base, 0.45) : k.trim; for (const double z : { -9.6, 9.6 }) { word(T.city, -4.1, z, 5.2, 1.07, k.base == 0x12161a ? 0x1c2a2d : k.base, "slant"); word(T.name, 4.1, z, 5.2, 1.07, second, "slant"); }
   word(arena, -15.0, 0, 6.2, 1.03, 0x2b3a49, "bold"); word("FULL STRENGTH", 15.0, 0, 6.2, 1.15, 0x39495a, "slant"); return m;
 }
-void iceRows(Image& out, const Image& art, int from, int to) {
+void iceRows(Image& out, const Image& art, int from, int to, bool bare) {
   const double sx = IX / out.w, sz = IZ / out.h, px = sx * 0.62; const auto rnd = [](int x, int y) { const auto h = static_cast<uint32_t>(x * 374761393 + y * 668265263); return ((h ^ h >> 13) * 1274126177u >> 16 & 255) / 255.0; };
   for (int y = from; y < to; y++) for (int x = 0; x < out.w; x++) {
-    const double wx = (x + 0.5) * sx - IX / 2, wz = (y + 0.5) * sz - IZ / 2; Ink ink = rinkLines(wx, wz, px); const Colour a = art.sample((x + 0.5) / out.w, (y + 0.5) / out.h);
+    const double wx = (x + 0.5) * sx - IX / 2, wz = (y + 0.5) * sz - IZ / 2; Ink ink = bare ? Ink{} : rinkLines(wx, wz, px); const Colour a = art.sample((x + 0.5) / out.w, (y + 0.5) / out.h);
     double c[3] = { ink.r, ink.g, ink.b }; if (ink.a > 0) for (double& v : c) v /= maxd(ink.a, 1e-6); if (a.a > 0 && ink.a < .99) { const double k = ink.a; c[0] = mix(toLight(a.r), c[0], k); c[1] = mix(toLight(a.g), c[1], k); c[2] = mix(toLight(a.b), c[2], k); ink.a = maxd(ink.a, a.a * .92); }
     // cloudy white under the paint
     const double u = wx * 0.7, v = wz * 0.7; const int iu = static_cast<int>(std::floor(u)), iv = static_cast<int>(std::floor(v)); const double fu = ease(u - iu), fv = ease(v - iv), cloud = mix(mix(rnd(iu, iv), rnd(iu + 1, iv), fu), mix(rnd(iu, iv + 1), rnd(iu + 1, iv + 1), fu), fv) * 0.6;
@@ -284,6 +284,11 @@ Image ribbonPicture(const Match& W) {
   Image m(2048, 64); m.fill(Colour::hex(0x04060c)); Painter p(m); const Club& h = clubs()[static_cast<size_t>(W.club[0])]; double x = 20;
   const std::pair<std::string, uint32_t> parts[] = { { upper(h.name), h.home.trim }, { "VELKOR", 0xffffff }, { std::to_string(W.rules.score[0]) + " - " + std::to_string(W.rules.score[1]), 0xffd45e }, { "BRIGHTWATER", 0x9be0ee }, { "MAKE SOME NOISE", 0xffffff }, { "OSTWIN RAIL", 0xff8d80 } };
   for (const auto& [t, c] : parts) { const double w = fonts.width("bold", t, 50); p.text("bold", t, x, 32, w > 330 ? 50 * 330 / w : 50, Colour::hex(c)); x += 341; } return m;
+}
+Image bannerPicture(const Club& home, int i) {
+  static const char* const lines[kBanners][2] = { { "FOUNDED", "1951" }, { "CUP", "WINNERS" }, { "DIVISION", "TITLE" }, { "CUP", "FINAL" }, { "DIVISION", "TITLE" }, { "THE BARN", "IS LOUD" } };
+  const Kit& k = home.home; Image m(256, 416); m.fill(Colour::hex(k.trim)); Painter p(m); p.rect(2, 2, 252, 412, Colour::hex(k.base)); p.rect(4, 4, 248, 408, Colour::hex(k.trim)); p.rect(14, 14, 228, 388, Colour::hex(k.base));
+  drawCrest(p, home.crest, k, 128, 138, 88); fitText(p, "bold", lines[i][0], 128, 270, 56, Colour::hex(k.line), 212); fitText(p, "slant", lines[i][1], 128, 336, 72, Colour::hex(k.trim), 212); return m;
 }
 
 } // namespace fsh
