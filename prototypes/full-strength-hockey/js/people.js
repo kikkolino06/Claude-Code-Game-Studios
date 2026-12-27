@@ -54,6 +54,8 @@
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(C, 3)); g.setIndex(I); dentures.set(key, g); return g;
   }
 
+  L.denture = denture;
+
   // ---- materials -----------------------------------------------------------------------------------------------
   const shared = { time: { value: 0 } };
   /** Cloth that moves, with the wearer's own name and number laid over the club's jersey. */

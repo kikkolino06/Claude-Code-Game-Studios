@@ -160,7 +160,7 @@ def main():
     src = used[u[:, 0]]
     idx = inv.reshape(-1, 3)
     UV = uv.reshape(-1, 2)[first]
-    out = dict(uv=UV, idx=idx)
+    out = dict(uv=UV, idx=idx, src=src.astype(np.int32))
     pos, nor = [], []
     for P in verts:
         n = vnormals(P[used], T)
