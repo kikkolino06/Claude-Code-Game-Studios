@@ -201,4 +201,5 @@ def main():
         world.execute_console_command(None, f"{flag} {int(was)}")
 
 
-main()
+if __name__ == "__main__":
+    main()

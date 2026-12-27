@@ -133,7 +133,7 @@
               for (int i = 0; i < 6; i++) { float o = float(i)/5., wt = 1.-.75*o; r += min(textureLod(tMirror, suv + wob + vec2(0., (o-.25)*.030*(1.+blur*.3)), blur+o*1.6).rgb, vec3(6.))*wt; tq += wt; }
               r /= tq;
               ${reflect ? 'vec4 seen = seenBy(vW + vec3(0., .008, 0.), reflect(-view, normalize(vec3(wob.x*1.6, 1., wob.y*1.6))), 9., .28, .7 + 1.6*(snow + cut*.5)); r = mix(r, seen.rgb, seen.a*.92);' : ''}
-              float k = min(1., fr*1.9 + .035)*(1.-.75*snow)*(1.-.30*cut);
+              float k = min(1., fr*1.05 + .030)*(1.-.75*snow)*(1.-.30*cut);
               outgoingLight = outgoingLight*(1.-k*.75) + r*k;
             }
           }`);

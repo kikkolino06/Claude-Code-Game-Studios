@@ -84,7 +84,8 @@
         float stripe(float d, float a, float w){ float e = fwidth(d)*.7 + 1e-5; return smoothstep(a-e, a+e, d)*(1.-smoothstep(a+w-e, a+w+e, d)); }
         ${own ? 'uniform sampler2D tNum; uniform vec4 uCell; uniform vec3 cNum, cEdge;\nvoid decal(vec2 q, inout vec4 c){ if (q.x < .124 && q.y < .75) return; vec2 e = clamp(q, .012, .988); vec4 t = texture2D(tNum, uCell.xy + e*uCell.zw); c.rgb = mix(c.rgb, cEdge, t.g); c.rgb = mix(c.rgb, cNum, t.r); }' : ''}`).replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 p = vMapUv; bool arm = p.y < .38;
-          if (!arm && p.x < .5 && vRest.z > .05) { vec2 q = vec2(dot(uCrest[0], vec3(vRest.xy, 1.)), dot(uCrest[1], vec3(vRest.xy, 1.))), r = (q - uCrest[2].xy)/uCrest[2].z; r.y *= .92; if (dot(r, r) < 1.) diffuseColor.rgb = texture2D(map, q).rgb; } // the crest is sewn on flat: it does not follow every crease under it if (uBare > .5 && (!arm || vRim.z > .26)) discard; // seen from inside the helmet: sleeves only
+          if ((arm ? vRim.z > .36 : p.x < .5) && vRest.z > .05) { vec2 q = vec2(dot(uCrest[0], vec3(vRest.xy, 1.)), dot(uCrest[1], vec3(vRest.xy, 1.))), r = (q - uCrest[2].xy)/uCrest[2].z; r.y *= .92; if (dot(r, r) < 1.) diffuseColor.rgb = texture2D(map, q).rgb; } // the crest is sewn on flat: it does not follow every crease under it
+          if (uBare > .5 && (!arm || vRim.z > .26)) discard; // seen from inside the helmet: sleeves only
           ${kind === 'goalie' ? 'if (arm && vRim.z < .055) discard;' : ''}
           float low = vRim.y + uWave*sin(atan(vRest.x, vRest.z)*15.); // the flank is cut in one piece with the sleeve: waist stripes run on across it
           // where the numbering jumps from sleeve to flank inside one triangle no stripe belongs: a true sleeve gains a metre for every metre
@@ -117,7 +118,7 @@
     const own = kind === 'goalie' && mask, hat = kind === 'goalie' ? -1 : D[kind + '_parts'].indexOf('helmet'), HEAD_O = D.rest.head.o, u = (m.userData.u = { tMask: { value: own ? mask.tex : null }, uCoat: { value: own ? mask.coat : new T3.Vector3() }, uCage: { value: own ? mask.cage : new T3.Color() }, uWires: own ? mask.wires : { value: 0 }, uHem: { value: L.clothGeo(kind, 0).userData.hem } }); if (num) Object.assign(u, { tNum: { value: num.tex }, uCell: { value: num.cell }, cHat: { value: new T3.Color(num.hat) } });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying float vPart, vHip; varying vec3 vMaskAt; uniform float uHem[32];' + (own ? ' uniform float uWires;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>\nvPart = part; vMaskAt = position;\nif (part < .5) { transformed -= objectNormal*(.034*smoothstep(.79,.87,position.y)); float h_ = (atan(position.x - ${D.rest.hips.o[0].toFixed(5)}, position.z - ${D.rest.hips.o[2].toFixed(5)})/6.2831853 + .5)*32.; vHip = position.y - mix(uHem[int(h_)%32], uHem[(int(h_) + 1)%32], fract(h_)); } else vHip = -9.;` + (own ? `\nif (abs(part - ${CAGE}. - 1. + uWires) < .5) transformed *= 0.;` : '') + (bare ? `\nif (part < .5 || part == ${hat < 0 ? 14 : hat}. || part > ${hat < 0 ? 13 : hat}.) transformed *= 0.;` : ''));
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying float vPart, vHip; varying vec3 vMaskAt; uniform float uHem[32];' + (own ? ' uniform float uWires;' : '')).replace('#include <project_vertex>', '#include <project_vertex>\nif (part < .5) { vec4 b_ = projectionMatrix*(mvPosition - vec4(0., 0., .075*smoothstep(-.20, -.01, vHip), 0.)); gl_Position.z = b_.z/b_.w*gl_Position.w; } // the shirt hangs outside the pants: near its hem the pants give way').replace('#include <begin_vertex>', `#include <begin_vertex>\nvPart = part; vMaskAt = position;\nif (part < .5) { transformed -= objectNormal*(.034*smoothstep(.79,.87,position.y)); float h_ = (atan(position.x - ${D.rest.hips.o[0].toFixed(5)}, position.z - ${D.rest.hips.o[2].toFixed(5)})/6.2831853 + .5)*32.; vHip = position.y - mix(uHem[int(h_)%32], uHem[(int(h_) + 1)%32], fract(h_)); } else vHip = -9.;` + (own ? `\nif (abs(part - ${CAGE}. - 1. + uWires) < .5) transformed *= 0.;` : '') + (bare ? `\nif (part < .5 || part == ${hat < 0 ? 14 : hat}. || part > ${hat < 0 ? 13 : hat}.) transformed *= 0.;` : ''));
       if (own) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying float vPart; varying vec3 vMaskAt; uniform sampler2D tMask; uniform vec3 uCoat, uCage; float shellK = 0., cageK = 0., spark = 0.;
         float flakeH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }`).replace('#include <map_fragment>', `#include <map_fragment>
@@ -247,8 +248,8 @@
       this.sticks = {};
       for (const g of ['skater', 'goalie']) {
         const mat = new T3.MeshStandardMaterial({ map: L.stickTex(g === 'goalie'), roughness: 0.42, metalness: 0.05 });
-        mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float deck;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv.x = (deck + .04 + .92*fract(vMapUv.x))/${L.DECKS.toFixed(1)};`); };
-        for (const h of [1, -1]) for (const l of [0, 1]) { const n = `stick_${g}${l}`, geo = (h > 0 ? L.geo(n) : L.flip(n)).clone(); geo.setAttribute('deck', new T3.InstancedBufferAttribute(new Float32Array(CAP), 1)); this.sticks[g + h + l] = inst(geo, mat, true); }
+        mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float deck;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv.x = (deck + .04 + .92*fract(vMapUv.x))/${L.WOODS.toFixed(1)};`); };
+        for (const h of [1, -1]) for (const l of [0, 1]) { const n = `stick_${g}${l}`, geo = (h > 0 ? L.geo(n) : L.flip(n)).clone(); if (h < 0) { const u = geo.attributes.uv; geo.setAttribute('uv', u.clone()); for (let i = 0; i < u.count; i++) geo.attributes.uv.setX(i, 1 - u.getX(i)); } geo.setAttribute('deck', new T3.InstancedBufferAttribute(new Float32Array(CAP), 1)); this.sticks[g + h + l] = inst(geo, mat, true); }
       }
     }
     /** One goalie's pads, gloves and mask: his own paint, fresh from the shop. */
@@ -267,11 +268,11 @@
       const size = this.q.tex, keep = c => { const t = L.tex(c, { color: true }); this.tex.push(t); return t; };
       this.kits = match.club.map((c, t) => { const T = F.TEAMS[c]; return t ? T.away : T.home; });
       match.club.forEach((c, t) => {
-        const T = F.TEAMS[c], kit = this.kits[t], cut = L.bands(T, kit), jersey = keep(L.jersey(T, kit, size)), num = L.tex(L.numbers(T.all, size)); num.generateMipmaps = true; this.tex.push(num);
+        const T = F.TEAMS[c], kit = this.kits[t]; L.stickTex(true).club(t, kit); const cut = L.bands(T, kit), jersey = keep(L.jersey(T, kit, size)), num = L.tex(L.numbers(T.all, size)); num.generateMipmaps = true; this.tex.push(num);
         const paint = keep(L.gearColor('skater', kit, size > 512 ? 2 : 4)), light = L.lum(kit.helmet) > 0.45; this.masks = this.masks || new Map();
         T.all.forEach((info, i) => {
           const kind = info.pos === 'G' ? 'goalie' : 'skater', own = { tex: num, cell: new T3.Vector4((i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 5, 1 / 4, 1 / 5), num: kit.number, edge: kit.edge, hat: light ? '#14161a' : '#f4f5f5', letter: info.letter };
-          const key = t * 100 + info.num, gi = T.G.indexOf(info); this.rigs.set(key, new Rig(this, info, kind, { cloth: cloth(jersey, kind, own, cut), gear: kind === 'goalie' ? this.goalieGear(T, gi, kit, size > 512 ? 2 : 4, keep) : gear(paint, 'skater', null, false, own), skin: skin(info.face) }, key));
+          const key = t * 100 + info.num, gi = T.G.indexOf(info); this.rigs.set(key, new Rig(this, info, kind, { cloth: cloth(jersey, kind, own, cut), gear: kind === 'goalie' ? this.goalieGear(T, gi, kit, size > 512 ? 2 : 4, keep) : gear(paint, 'skater', null, false, own), skin: skin(info.face) }, key)); if (gi >= 0 && kind === 'goalie') this.rigs.get(key).deck = L.DECKS + t;
         });
       });
       const st = keep(L.stripes(1024)), og = gear(keep(L.gearColor('official', null, 2)), 'official');

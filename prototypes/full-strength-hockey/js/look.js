@@ -39,7 +39,7 @@
   }
   /** Hang the cloth from the armhole: distances run along the garment, not through the air, so that a
    *  raised arm lifts the sleeve and a little of the side, and never drags the hem up after it. */
-  function sew(at, w, uv, si, sw, ix, N) {
+  function sew(at, w, uv, si, sw, ix, N, chest) {
     const n = at.length, adj = Array.from({ length: n }, () => new Map()), E = new Map();
     for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = w[ix[t + e]], b = w[ix[t + (e + 1) % 3]]; if (a === b) continue; const l = Math.hypot(at[a][0] - at[b][0], at[a][1] - at[b][1], at[a][2] - at[b][2]), q = a < b ? a * 65536 + b : b * 65536 + a; adj[a].set(b, l); adj[b].set(a, l); E.set(q, (E.get(q) || 0) + 1); }
     const edge = new Set(); for (const [q, c] of E) if (c === 1) { edge.add(Math.floor(q / 65536)); edge.add(q % 65536); }
@@ -56,7 +56,7 @@
     }
     const even = (T, times) => { let from2 = T; for (let i = 0; i < times; i++) { const to = new Float32Array(T.length); for (let q = 0; q < n; q++) { const m = adj[q].size || 1; for (const r of adj[q].keys()) for (let b = 0; b < NB; b++) to[q * NB + b] += from2[r * NB + b]; for (let b = 0; b < NB; b++) to[q * NB + b] = (to[q * NB + b] / m + from2[q * NB + b]) * 0.5; } from2 = to; } return from2; }, tr = even(trunk, n > 1300 ? 20 : 8), ar = even(arms, 3);
     for (let k = 0; k < N; k++) {
-      const q = w[k], e = cuffs[0][q] < cuffs[1][q] ? 0 : 1, [under, top] = span[e], hole = M.lerp(under * 0.50, top * 0.80, S(M.sat((hem[q] - under * 0.5) / 0.20))), want = 1 - S(M.sat((cuffs[e][q] - hole + 0.075) / 0.15)), l = [];
+      const q = w[k], e = cuffs[0][q] < cuffs[1][q] ? 0 : 1, [under, top] = span[e], hole = M.lerp(under * 0.50, top * 0.80, S(M.sat((hem[q] - under * 0.5) / 0.20))), still = S(M.sat((cuffs[e][q] - 0.26) / 0.10)) * (1 - S(M.sat((Math.abs(at[q][0]) - chest) / 0.09))), want = (1 - S(M.sat((cuffs[e][q] - hole + 0.075) / 0.15))) * (1 - still), l = []; // the breast itself never goes with an arm: the crest lies there
       for (let b = 0; b < NB; b++) { const v = ar[q * NB + b] * want + tr[q * NB + b] * (1 - want); if (v > 1e-4) l.push([b, v]); } l.sort((x, z) => z[1] - x[1]); l.length = Math.min(4, l.length); const sum = l.reduce((x, y) => x + y[1], 0) || 1;
       for (let j = 0; j < 4; j++) { si[k * 4 + j] = l[j] ? l[j][0] : 0; sw[k * 4 + j] = l[j] ? l[j][1] / sum : 0; }
     }
@@ -86,7 +86,7 @@
     // the base layer: rings from the chest up the neck, [height, half width, half depth, centre z, share of the neck bone]
     const RING = [[1.340, 0.112, 0.082, 0.128, 0], [1.372, 0.101, 0.079, 0.138, 0.25], [1.398, 0.094, 0.075, 0.147, 0.6], [1.424, 0.089, 0.072, 0.153, 0.9], [1.441, 0.0865, 0.070, 0.156, 1], [1.4435, 0.082, 0.066, 0.156, 1], [1.430, 0.079, 0.063, 0.155, 1]], SEG = lod ? 14 : 24, extra = lod > 1 ? 0 : RING.length * (SEG + 1), T = N + extra;
     const P = new Float32Array(T * 3), Q = new Float32Array(T * 3), U = new Float32Array(T * 2), SI = new Uint16Array(T * 4), SW = new Float32Array(T * 4), RM = new Float32Array(T * 4), I = [...ix];
-    P.set(p); Q.set(n); U.set(uv); const { hem: low, cuffs } = sew(at, w, uv, si, sw, ix, N); SI.set(si); SW.set(sw);
+    P.set(p); Q.set(n); U.set(uv); const { hem: low, cuffs } = sew(at, w, uv, si, sw, ix, N, kind === 'goalie' ? 0.15 : 0.11); SI.set(si); SW.set(sw);
     for (let k = 0; k < N; k++) { const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], arm = uv[k * 2 + 1] < 0.38; RM[k * 4] = arm ? 1 : near(collar, x, y, z); RM[k * 4 + 1] = arm && low[w[k]] > 0.46 ? 1 : near(hem, x, y, z); RM[k * 4 + 2] = along(w[k], x, y, z); }
     if (extra) RING.forEach(([y, a, b, cz, nk], r) => { for (let j = 0; j <= SEG; j++) { const k = N + r * (SEG + 1) + j, t = j / SEG * M.PI2, c = Math.cos(t), e = Math.sin(t), q = r < 5 ? 1 : -1; P.set([a * c, y, cz + b * e], k * 3); const nl = Math.hypot(c / a, e / b); Q.set([q * c / a / nl, r > 3 && r < 6 ? 0.6 : 0.1, q * e / b / nl], k * 3); U.set([0.5, 0.39], k * 2); SI.set([2, 3, 0, 0], k * 4); SW.set([1 - nk, nk, 0, 0], k * 4); RM.set([1, 1, 1, 1], k * 4); if (r && j) { const u = k, v = k - 1, m = u - SEG - 1, o = v - SEG - 1; I.push(m, o, u, o, v, u); } } });
     // the neck opening is laced over a coloured insert; laces and insert hang on the cloth beside them
@@ -303,17 +303,28 @@
 
   // ---- sticks: butt end at the bottom of the picture, toe at the top --------------------------------------------------
   const DECK = [['#15171a', '#d8dde1'], ['#1a1c20', '#c8322b'], ['#e9ebec', '#1d2126'], ['#14181c', '#2f8fd0'], ['#191a1c', '#e2b23a']];
-  L.stickTex = goalie => once('stick' + goalie, () => { // five decks side by side
-    const n = DECK.length, w = 64 * n, h = 1024, c = L.canvas(w, h), g = c.getContext('2d');
+  L.stickTex = goalie => once('stick' + goalie, () => { // five decks side by side, then one in each club's colours for the goalies
+    const n = L.WOODS, w = 64 * n, h = 1024, c = L.canvas(w * 2, h * 2), g = c.getContext('2d'); g.scale(2, 2);
+    // a stick is wrapped once round: its two flat sides lie at a quarter and at three quarters of the way
+    const word = (text, x, y, size, wide, col) => { for (const [at, turn] of [[16, -1], [48, 1]]) { g.save(); g.translate(x + 2.5 + at * 0.92, y); g.rotate(turn * Math.PI / 2); g.scale(wide, 1); g.fillStyle = col; g.font = `italic 800 ${size}px ${L.FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 0.5); g.restore(); } };
     DECK.forEach(([a, b], i) => {
       const x = i * 64; g.fillStyle = a; g.fillRect(x, 0, 64, h); const y = v => h - v * h, r = (v0, v1, col) => { g.fillStyle = col; g.fillRect(x, y(v1), 64, (v1 - v0) * h); };
-      r(0.30, 0.52, b); r(0.325, 0.495, a); g.save(); g.translate(x + 32, y(0.41)); g.rotate(-Math.PI / 2); g.fillStyle = b; g.font = `italic 800 34px ${L.FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['RIVET 7', 'KESTREL', 'NORDSKAR', 'VOLT 90', 'TAMARACK'][i], 0, 0); g.restore();
+      r(0.30, 0.52, b); r(0.325, 0.495, a); word(['RIVET 7', 'KESTREL', 'NORDSKAR', 'VOLT 90', 'TAMARACK'][i], x, y(0.41), 15, 1.1, b);
       r(0, 0.11, '#efede6'); for (let v = 0; v < 0.11; v += 0.013) r(v, v + 0.002, '#cfccc2'); r(0, 0.018, '#dcd9cf');
       const v0 = goalie ? 0.80 : 0.835; r(v0, 0.985, i === 2 ? '#e9e7e0' : '#17181a'); for (let v = v0; v < 0.985; v += 0.014) r(v, v + 0.002, i === 2 ? '#c9c6bd' : '#2a2c2f');
     });
-    return L.tex(c, { color: true });
+    const t = L.tex(c, { color: true });
+    /** A goalie's stick for club 0 or 1: the paddle in the second colour with the name along it, white tape on blade and knob. */
+    t.club = (side, kit) => {
+      const x = (DECK.length + side) * 64, y = v => h - v * h, r = (v0, v1, col, a = 0, b = 64) => { g.fillStyle = col; g.fillRect(x + a, y(v1), b - a, (v1 - v0) * h); }, near = Math.abs(L.lum(kit.base) - L.lum(kit.trim)) < 0.06, ink = near ? kit.line : kit.base;
+      g.setTransform(2, 0, 0, 2, 0, 0); r(0, 1, kit.base); r(0.44, 0.76, kit.trim); g.save(); g.beginPath(); g.rect(x, 0, 64, h); g.clip();
+      for (let k = 0; k < 9; k++) { const v = 0.09 + k * 0.040; g.fillStyle = k % 3 === 2 ? kit.line : kit.trim; g.beginPath(); g.moveTo(x, y(v)); g.lineTo(x + 64, y(v + 0.030)); g.lineTo(x + 64, y(v + 0.045)); g.lineTo(x, y(v + 0.015)); g.fill(); }
+      g.restore();
+      word('TAMARACK', x, y(0.60), 15, 4.0, ink); r(0.765, 1, '#ece7da'); for (let v = 0.765; v < 1; v += 0.016) r(v, v + 0.0022, '#cbc5b5'); r(0, 0.075, '#efede6'); for (let v = 0; v < 0.075; v += 0.012) r(v, v + 0.002, '#cfccc2'); t.needsUpdate = true;
+    };
+    return t;
   });
-  L.DECKS = DECK.length;
+  L.DECKS = DECK.length; L.WOODS = DECK.length + 2;
 
   // ---- the building's light, as seen from the ice: used by everything that shines ----------------------------------------
   L.environment = renderer => {

@@ -1,0 +1,11 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "Games",
+	"Description": "PROTOTYPE - NOT FOR PRODUCTION. The players, saves and rink of Full Strength Hockey. The first time it opens it builds its own level.",
+	"Plugins": [
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "Optional": true }
+	],
+	"TargetPlatforms": [ "Windows" ]
+}

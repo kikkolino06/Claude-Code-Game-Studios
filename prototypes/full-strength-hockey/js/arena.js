@@ -99,10 +99,10 @@
       gl_Position = projectionMatrix*viewMatrix*vec4(p, 1.);
     }`;
   const CROWD_F = `
-    uniform sampler2D tBody, tMask, tHead; varying vec2 vU; varying vec3 vTint, vLight; varying float vHead;
+    uniform sampler2D tBody, tMask, tHead; uniform float uDim; varying vec2 vU; varying vec3 vTint, vLight; varying float vHead;
     void main(){
       vec4 c; if (vHead < .5) { c = texture2D(tBody, vU); float m = texture2D(tMask, vU).r; float l = dot(c.rgb, vec3(.33)); c.rgb = mix(c.rgb, vTint*(l*1.9), m); } else c = texture2D(tHead, vU);
-      if (c.a < .5) discard; c.rgb = mix(vec3(dot(c.rgb, vec3(.33))), c.rgb, .80)*.30; gl_FragColor = vec4(c.rgb*vLight, 1.); // the house lights are down
+      if (c.a < .5) discard; c.rgb = mix(vec3(dot(c.rgb, vec3(.33))), c.rgb, .80)*uDim; gl_FragColor = vec4(c.rgb*vLight, 1.); // the house lights are down
     }`;
 
   F.Arena = class {
@@ -129,7 +129,7 @@
       const gp = [], gn = [], gi = [], seams = [], tops = [];
       for (const [a, b] of stops) { if (bench((a + b) / 2)) continue; const [x0, z0, nx, nz] = along(a, 0.05), [x1, z1] = along(b, 0.05), top = K.glass((x0 + x1) / 2), k = gp.length / 3; gp.push(x0, K.BOARD, z0, x1, K.BOARD, z1, x0, top, z0, x1, top, z1); for (let i = 0; i < 4; i++) gn.push(-nx, 0, -nz); gi.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); if (Math.round(a * 10) % 1 === 0) seams.push([x0, z0, Math.max(top, 0), Math.atan2(nx, nz)]); tops.push([x0, z0, x1, z1, top]); }
       const gg = new T3.BufferGeometry(); gg.setAttribute('position', new T3.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new T3.Float32BufferAttribute(gn, 3)); gg.setIndex(gi);
-      this.glass = add(gg, new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.07, transparent: true, opacity: 0.05, side: T3.DoubleSide, envMapIntensity: q.post ? 0.09 : 0.06, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), true); this.glass.renderOrder = 6;
+      this.glass = add(gg, (q.post ? new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.07, transparent: true, opacity: 0.05, side: T3.DoubleSide, envMapIntensity: q.post ? 0.09 : 0.06, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }) : new T3.MeshBasicMaterial({ color: '#8fa6b0', transparent: true, opacity: 0.045, depthWrite: false, side: T3.DoubleSide })), true); this.glass.renderOrder = 6;
       const box = new T3.BoxGeometry(1, 1, 1), edge = new T3.MeshStandardMaterial({ color: '#b9cbd2', roughness: 0.25, transparent: true, opacity: 0.42, depthWrite: false }), many = (geo, mat, list, main) => { const m = new T3.InstancedMesh(geo, mat, list.length), o = new T3.Object3D(); list.forEach((f, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); f(o); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.matrixAutoUpdate = false; if (main) m.layers.set(MAIN); scene.add(m); return m; };
       this.many = many;
       const e1 = many(box, edge, seams.map(([x, z, top, a]) => o => { o.position.set(x, (K.BOARD + top) / 2, z); o.rotation.y = a; o.scale.set(0.011, top - K.BOARD, 0.014); }), true); e1.renderOrder = 7;
@@ -171,7 +171,7 @@
       if (q.post) F.furnish(this, { seats: low.map(p => [...p, true]).concat(empty), aisles, along }, q);
       const quad = new T3.BufferGeometry(); quad.setAttribute('position', new T3.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5, 1, 1, 0.5, 1, 1], 3)); quad.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
       const joints = []; for (const p of F.DATA.models.crowd) for (const [x, y] of p) joints.push(new T3.Vector4(x, y, 0, 0));
-      this.cu = { uPuck: { value: new T3.Vector3() }, uHouse: { value: new T3.Color(0.27, 0.285, 0.33) }, uShow: { value: new T3.Color(0, 0, 0) }, uMood: { value: new T3.Vector4() }, uTime: { value: 0 }, uJoint: { value: joints }, tBody: { value: L.map('crowd_body', { color: true }) }, tMask: { value: L.map('crowd_mask') }, tHead: { value: L.map('crowd_head', { color: true }) } };
+      this.cu = { uPuck: { value: new T3.Vector3() }, uHouse: { value: new T3.Color(0.27, 0.285, 0.33) }, uShow: { value: new T3.Color(0, 0, 0) }, uMood: { value: new T3.Vector4() }, uTime: { value: 0 }, uDim: { value: q.post ? 0.30 : 1.15 }, uJoint: { value: joints }, tBody: { value: L.map('crowd_body', { color: true }) }, tMask: { value: L.map('crowd_mask') }, tHead: { value: L.map('crowd_head', { color: true }) } };
       this.crowdMat = new T3.ShaderMaterial({ uniforms: this.cu, vertexShader: CROWD_V, fragmentShader: CROWD_F, side: T3.DoubleSide });
       this.fans = [low, high].map((l, i) => { const g = new T3.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); const seat = new Float32Array(l.length * 4), soul = new Float32Array(l.length * 4), shirt = new Float32Array(l.length * 3); l.forEach((p, k) => { seat.set(p, k * 4); soul.set([Math.floor(rnd() * 6), rnd(), rnd(), rnd()], k * 4); }); g.setAttribute('seat', new T3.InstancedBufferAttribute(seat, 4)); g.setAttribute('soul', new T3.InstancedBufferAttribute(soul, 4)); g.setAttribute('shirt', new T3.InstancedBufferAttribute(shirt, 3)); g.instanceCount = l.length; const m = new T3.Mesh(g, this.crowdMat); m.frustumCulled = false; m.matrixAutoUpdate = false; if (i || q.mirror < 0.4) m.layers.set(MAIN); this.scene.add(m); return m; });
       this.people = low.length + high.length;
@@ -188,8 +188,9 @@
 
     // ---- benches, penalty boxes, the scorer ---------------------------------------------------------------------------------
     furniture() {
+      const q = this.q;
       const dark = new T3.MeshStandardMaterial({ color: '#1c2026', roughness: 0.8, envMapIntensity: 0.6 }), wood = new T3.MeshStandardMaterial({ color: '#7d8790', roughness: 0.6 }), white = new T3.MeshStandardMaterial({ color: '#aeb6bd', roughness: 0.5 }), box = (x, y, z, w, h, d, m) => { const q = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.updateMatrix(); q.matrixAutoUpdate = false; this.scene.add(q); return q; };
-      const pane = new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.08, transparent: true, opacity: 0.06, envMapIntensity: this.q.post ? 0.12 : 0.06, depthWrite: false, side: T3.DoubleSide, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), clear = (...a) => { const p = box(...a, pane); p.layers.set(MAIN); p.renderOrder = 6; };
+      const pane = (q.post ? new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.08, transparent: true, opacity: 0.06, envMapIntensity: this.q.post ? 0.12 : 0.06, depthWrite: false, side: T3.DoubleSide, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }) : new T3.MeshBasicMaterial({ color: '#8fa6b0', transparent: true, opacity: 0.045, depthWrite: false, side: T3.DoubleSide })), clear = (...a) => { const p = box(...a, pane); p.layers.set(MAIN); p.renderOrder = 6; };
       if (this.q.post) { const Q = F.Surface, size = this.q.tex > 1024 ? 1024 : 512; Q.lay(dark, 'rubber', { size }); Q.lay(wood, 'plastic', { size, deep: 0.7 }); Q.lay(white, 'plastic', { size, deep: 0.8 }); }
       for (const s of [-1, 1]) {
         box(s * 5.4, 0.12, -14.35, 8.6, 0.24, 2.6, dark); box(s * 5.4, 0.62, -14.02, 7.9, 0.06, 0.36, wood); box(s * 5.4, 0.42, -14.02, 7.6, 0.36, 0.08, dark); box(s * 5.4, 0.36, -15.05, 8.6, 0.24, 1.0, dark); box(s * 5.4, 0.85, -15.72, 8.7, 1.5, 0.10, white); box(s * 9.75, 0.53, -14.35, 0.06, 1.06, 2.6, white); box(s * 1.05, 0.53, -14.35, 0.06, 1.06, 2.6, white); clear(s * 9.75, 1.5, -14.35, 0.02, 0.86, 2.6); clear(s * 1.05, 1.5, -14.35, 0.02, 0.86, 2.6); clear(s * 5.4, 2.0, -15.72, 8.7, 0.8, 0.02);

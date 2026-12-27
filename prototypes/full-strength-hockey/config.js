@@ -93,7 +93,7 @@ window.CONFIG = {
   exposure: { value: 1.80, min: 0.4, max: 2.4, step: 0.05 },
   snow: { value: 1, min: 0, max: 2, step: 0.1 },                    // thrown by blades
   cuts: { value: 1, min: 0, max: 2, step: 0.1 },                    // how clearly blade marks show
-  haze: { value: 0.5, min: 0, max: 3, step: 0.1 },                    // cold mist and lamp light in the air
+  haze: { value: 0.3, min: 0, max: 3, step: 0.1 },                    // cold mist and lamp light in the air
   reflections: { value: 1, min: 0, max: 1, step: 1 },               // rays through the last picture, on ice, boards and glass
   lens: { value: 0.45, min: 0, max: 1, step: 0.05 },                // how wide-screen the lens is while you play; replays use all of it
   sightCone: { value: 0.5, min: 0, max: 1, step: 0.05 },            // the wedge that shows where your man is looking

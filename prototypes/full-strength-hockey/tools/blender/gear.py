@@ -78,7 +78,7 @@ def jersey_start(bulk=1.0, slim=False, cell=.0120, loose=.017):
         top, low = loc(wld(V(0, .02, .0), "chest")[None], "hips")[0], V(0, -.36 if big else -.27, .004)
         r = (bulk if not slim else .97)
         if big:                                                 # over a goalie's chest protector it hangs straight, and longer
-            base = smin(base, rcone(h * k, top * k, low, .162, .172), .08)
+            base = smin(base, rcone(h * k, top * k, low, .178, .162), .08)
         else:
             base = smin(base, rcone(h * k, top * k, low, *((.146 * r, .172 * r) if slim else (.139, .160))), .10)
         for n in "LR":
@@ -149,7 +149,7 @@ def drapery(v):
     return d * 1.9
 
 
-def jersey_weights(v, f=None):
+def jersey_weights(v, f=None, big=False):
     """Torso along the spine, arms along each sleeve, blended over the shoulder."""
     T = chain_weights(v, ["hips", "spine", "chest"], [.10, .10])
     c = loc(v, "chest")
@@ -161,8 +161,12 @@ def jersey_weights(v, f=None):
         # how far out along the shoulder line, past the arm hole
         along = c[:, 0] * q
         below = np.clip((.165 - c[:, 1]) / .20, 0, 1)
-        t = sstep(.120 + .060 * below, .245 + .035 * below, along + .35 * np.clip(a[:, 1] - .05, 0, .3) * (along > .12))
+        at = .048 if big else 0                                                    # a chest protector holds the front of the shirt still: only the arm hole gives
+        t = sstep(.120 + at + .060 * below, .245 + .6 * at + .035 * below, along + .35 * np.clip(a[:, 1] - .05, 0, .3) * (along > .12))
         t = np.where(along < .06, 0, t)
+        # the flank of the skirt hangs beside the sleeve but does not belong to it
+        sleeve = np.minimum(rcone(a, (0, 0, 0), (0, .30, 0), 0, 0), rcone(loc(v, "fore" + n), (0, 0, 0), (0, .28, 0), 0, 0))
+        t = t * (1 - sstep(.095, .150, sleeve) * sstep(.02, .16, -c[:, 1]))
         cl = BONES.index("clav" + n)
         W = A * 1.0
         out = out * (1 - t[:, None]) + W * t[:, None]
@@ -173,6 +177,8 @@ def jersey_weights(v, f=None):
     h = loc(v, "hips")                                                            # the skirt goes with the thighs under it, as the pants do
     arm = out[:, [BONES.index(b + n) for b in ("arm", "fore", "clav") for n in "LR"]].sum(1)
     down, side = .85 * sstep(.03, .16, .02 - h[:, 1]) * (1 - np.clip(arm * 3, 0, 1)), sstep(-.09, .09, h[:, 0])
+    if big:                                                                       # a goalie's shirt stays a column: only its front and back give way to the thighs
+        down *= .22 + .78 * np.abs(h[:, 2] / np.maximum(np.hypot(h[:, 0] * .8, h[:, 2]), 1e-4)) ** 1.5
     out *= (1 - down)[:, None]
     out[:, BONES.index("thighL")] += down * side
     out[:, BONES.index("thighR")] += down * (1 - side)
@@ -192,7 +198,7 @@ def pants(wide=1.0, cell=.007, long=.350):
             near = np.hypot(t[:, 0], t[:, 2]) - .24
             q = OUT[n]
             cut = np.maximum(plane(t, (0, long, 0), (0, 1, 0)), near)      # the leg opening
-            hollow = rcone(t, (q * .004, .20, 0), (q * .004, .60, 0), .100 * wide, .108 * wide)
+            hollow = rcone(t, (q * .004, .20, 0), (q * .004, .60, 0), .100 * wide, (.108 if long < .37 else .102) * wide)
             d = np.where(near < 0, smax(d, plane(t, (0, long, .0), (0, 1, .06)), .012), d)
             d = smax(d, -hollow, .010)
             # quilted panel lines on the thigh guard
@@ -224,7 +230,7 @@ def pants(wide=1.0, cell=.007, long=.350):
             mine = (loc(p, "hips")[:, 0] * S2[s]) > 0
             ang = np.arctan2(t[:, 0] * q, t[:, 2])
             band = np.abs(ang - 1.45) * np.hypot(t[:, 0], t[:, 2])
-            z[mine & (band < .026) & (t[:, 1] < .36)] = Z["pantsStripe"]
+            z[mine & (band < .026) & (t[:, 1] < long + .01)] = Z["pantsStripe"]
         return z
     return dict(name="pants", v=v, f=f, W=W, zone=zone)
 

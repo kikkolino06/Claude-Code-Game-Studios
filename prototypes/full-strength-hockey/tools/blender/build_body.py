@@ -33,13 +33,13 @@ def parts_for(kind):
     c = 1.35 if DRAFT else 1.0
     sg = skater_gear
     if kind == "skater":
-        p = [(gear.pants(WIDE, cell=.007 * c), 1700)]
+        p = [(gear.pants(WIDE, cell=.007 * c, long=.392 if KIND == "skater" else .350), 1700)]
         for n in "LR":
             a = sg.skate(n, cell=.0036 * c)
             p += [(sg.sock(n, cell=.0055 * c), 760), (a[0], 1200), (a[1], 108), (a[2], 130), (sg.glove(n, cell=.0036 * c), 1900)]
         return p + [(sg.helmet(cell=.003 * c), 2600), (gear.strap(), 240), (sg.ear_loops(), 480)]
     if kind == "goalie":
-        p = [(gear.pants(WIDE, cell=.007 * c), 1300)]
+        p = [(gear.pants(WIDE, cell=.007 * c, long=.392 if KIND == "skater" else .350), 1300)]
         for n in "LR":
             a = sg.skate(n, True, cell=.0036 * c)
             p += [(sg.sock(n, cell=.0055 * c, fat=.86), 380), (a[0], 700), (a[1], 108), (a[2], 130), (goalie_gear.leg_pad(n, .0045 * c), 2000)]
@@ -391,7 +391,7 @@ def main():
     hv = smooth(hv, hf, 1, .3)
     hv = hv + vnormals(hv, hf) * (gear.drapery(hv) * (.55 if KIND == "official" else 1))[:, None]
     high = bl.obj("jhigh", hv, hf)
-    hW = gear.jersey_weights(jv, jf)
+    hW = gear.jersey_weights(jv, jf, KIND == "goalie")
     d, i = cKDTree(jv).query(hv, k=3)
     w = 1 / (d + 1e-5)
     hW = (hW[i] * (w / w.sum(1, keepdims=True))[:, :, None]).sum(1)
