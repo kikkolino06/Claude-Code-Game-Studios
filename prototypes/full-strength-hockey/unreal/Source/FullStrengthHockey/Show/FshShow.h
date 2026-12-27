@@ -34,6 +34,12 @@ struct Hall {
   std::string name;                     // of the arena
 };
 
+/** Somebody who tries things on in the mask studio. The engine dresses only `cast` and repaints what changed. */
+struct Fitting {
+  bool on = false; std::vector<int> cast; int goalie = -1; // keys of people
+  int paint = 0, gear = 0; Image art;   // counters go up when `art`, the mask's picture, or his gear is new
+};
+
 /** A filmed or acted scene that takes the picture over: the opening, the mask studio. */
 class Act {
 public:
@@ -45,6 +51,8 @@ public:
   /** A button of its own page. True when it was one. */
   virtual bool act(const Ui::Event&) { return false; }
   virtual void type(const std::string&) {}
+  /** The person goes back before it is over. */
+  virtual void close() {}
   bool done = false; double t = 0;
 };
 
@@ -55,18 +63,21 @@ public:
   // from the engine, once
   std::function<std::string(const std::string&)> fetch;                    // what was kept under a name, or nothing
   std::function<void(const std::string&, const std::string&)> keep;
+  std::function<std::vector<std::string>()> pictures;                       // names of the pictures in the person's logo folder
+  std::function<bool(const std::string&, Image&)> open;                     // read one of them
+  std::function<void()> browse;                                             // show that folder
   /** Read letters, sounds and what the person kept, and open the doors. False when the data is not there. */
   bool start();
   std::string trouble;                  // why not
 
   // from the engine, every frame: fill `controls`, then
   void frame(double dt, double width, double height);
-  Controls controls; double wheel = 0;
+  Controls controls; double wheel = 0;  // wheel: down is positive
   void type(const std::string& letters) { typed += letters; }
 
   // for the engine
   Picture picture; Draw draw; Hall hall; Marks marks; Mixer mixer; Sound sound; GoalNet goals[2] = { GoalNet(-1), GoalNet(1) };
-  Settings settings; std::string scene = "title";
+  Settings settings; Fitting fitting; std::string scene = "title";
   int staged = 0;                       // goes up when a new match has to be dressed
   bool wantsFull = false, wantsOut = false; // set by a button; the engine clears them
   std::string level = "High";           // how fine the picture is, for the settings page
@@ -81,6 +92,10 @@ public:
 
   // for tests and for the screens
   void begin(const std::string& kind, bool demo = false);
+  /** Other people to look at, without a match: for the studio. */
+  void lineUp(const MatchOptions& o);
+  void saveSettings() { if (keep) keep("settings", settings.save()); }
+  Act* acting() const { return stagePlay.get(); }
   void act(const Ui::Event& e);
   void step(double dt);
   std::string replaying() const { return replay ? replay->who_ : ""; }
@@ -113,7 +128,6 @@ private:
   void overlay(double dt);
   const Figure* find(int key) const { const auto f = figures.find(key); return f == figures.end() ? nullptr : f->second; }
   uint32_t ringColour(size_t i) const;
-  void saveSettings() { if (keep) keep("settings", settings.save()); }
   Ray pointerRay(double w, double h) const;
 
   std::unique_ptr<Match> W; Film film; Cameras cams; Spray spray; Guides guides; Seated seated; Hud hud; Ui ui;

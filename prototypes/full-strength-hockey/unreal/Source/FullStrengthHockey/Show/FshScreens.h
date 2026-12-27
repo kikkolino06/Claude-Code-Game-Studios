@@ -10,6 +10,11 @@
 
 namespace fsh {
 
+/** The colours of the screens. */
+namespace tone {
+inline const Colour INK = Colour::hex(0x0a1119), LINE = Colour::hex(0x2a3b4d), ICE = Colour::hex(0xeef4f7), DIM = Colour::hex(0xa9bac8), HOT = Colour::hex(0xffc531), WHITE{ 1, 1, 1 }, DARK = Colour::hex(0x1b2836), PANEL = Colour::hex(0x0c141d, .95), SOFT = Colour::hex(0x0a1119, .86), BUTTON = Colour::hex(0x22323f);
+}
+
 /** What the person chose, kept on this computer. */
 struct Settings {
   std::map<std::string, std::string> v;
@@ -82,8 +87,12 @@ public:
   void row(const std::string& act, const std::string& name, const std::string& note, const std::string& value, double x, double y, double w);
   double drag(const std::string& act, double x, double y, double w, double h, double value); // a slider, 0..1
   double scroll = 0, scrollMost = 0;
+  double top = -1e9, bottom = 1e9;        // what is drawn now scrolls between these
+  /** The pointer took hold of this one and has not let go. */
+  bool holding(const std::string& act) const { return held == act && pointer.down; }
+  bool holdingAny() const { return !held.empty(); }
 private:
-  struct Spot { std::string act; double x, y, w, h; bool pick, first; };
+  struct Spot { std::string act; double x, y, w, h; bool pick, first; double top, bottom; bool under(const Pointer& p) const { return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h && p.y >= top && p.y < bottom; } };
   std::vector<Spot> spots, known; std::string held;
 };
 

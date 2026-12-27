@@ -21,11 +21,16 @@
 #include "FshBridge.h"
 #include "FshSpeaker.h"
 #include "GameFramework/GameUserSettings.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "ImageCore.h"
+#include "ImageUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "TextureResource.h"
+#include <algorithm>
 #include <sstream>
 
 using namespace FshBridge;
@@ -52,6 +57,10 @@ struct AFshStage::FParts
 		UFshBody* Body = nullptr;
 		UFshBody* Head = nullptr;
 		UStaticMeshComponent* Stick = nullptr;
+		const fsh::Person* Who = nullptr;
+		UMaterialInstanceDynamic* Gear = nullptr;
+		UTexture2D *Colours = nullptr, *Mask = nullptr;  // a goalie's own pictures
+		TArray<UObject*> Clothes;                       // the materials made for him
 		bool bSeen = false, bWasSeen = true;
 		void Show(bool bOn)
 		{
@@ -72,7 +81,10 @@ struct AFshStage::FParts
 	std::string LevelAsked;
 	int32 IceOf = -1;
 	fsh::Image IcePaint, IceArt;
-	TMap<int32, FPerson> People;
+	TMap<int32, FPerson> People, Coming;                // Coming: still being dressed, while the others stay in the picture
+	UProceduralMeshComponent* Paper = nullptr;              // the studio's backdrop
+	bool bPlain = false;
+	int32 Painted = 0, Geared = 0;
 	FTeam Teams[2];
 	UTexture2D *BannerArt[fsh::kBanners] = {}, *Atlas = nullptr, *Marks = nullptr, *Board = nullptr, *Ribbon = nullptr, *Ice = nullptr;
 	UTexture2D *NumberMap[2] = {}, *HatMap = nullptr, *Decks = nullptr;
@@ -97,6 +109,15 @@ struct AFshStage::FParts
 		T* Found = LoadObject<T>(nullptr, *Path);
 		if (!Found) UE_LOG(LogHockey, Warning, TEXT("%s is missing."), *Path);
 		return Found;
+	}
+	void Leave(FPerson& P)
+	{
+		P.Body->DestroyComponent();
+		if (P.Head) P.Head->DestroyComponent();
+		if (P.Stick) P.Stick->DestroyComponent();
+		for (UObject* C : P.Clothes) Stage.Kept.Remove(C);
+		if (P.Colours) Stage.Kept.Remove(P.Colours);
+		if (P.Mask) Stage.Kept.Remove(P.Mask);
 	}
 	template <class T> T* Keep(T* Thing) { if (Thing) Stage.Kept.Add(Thing); return Thing; }
 	UTexture2D* Texture(const TCHAR* Name) const { return Find<UTexture2D>(FString(TEXT("Textures/")) + Name); }
@@ -154,6 +175,29 @@ struct AFshStage::FParts
 		};
 		Game.fetch = [](const std::string& Name) { FString Text; FFileHelper::LoadFileToString(Text, *SaveFile(Name), FFileHelper::EHashOptions::None, FILEREAD_Silent); return std::string(TCHAR_TO_UTF8(*Text)); };
 		Game.keep = [](const std::string& Name, const std::string& Text) { FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Text.c_str())), *SaveFile(Name), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM); };
+		// a person's own pictures for logos: whatever lies in the game's Logos folder
+		const FString Logos = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("FullStrength") / TEXT("Logos"));
+		Game.pictures = [Logos]
+		{
+			TArray<FString> Names;
+			IFileManager::Get().MakeDirectory(*Logos, true);
+			for (const TCHAR* Kind : { TEXT("*.png"), TEXT("*.jpg"), TEXT("*.jpeg"), TEXT("*.bmp"), TEXT("*.tga") }) IFileManager::Get().FindFiles(Names, *(Logos / Kind), true, false);
+			Names.Sort();
+			std::vector<std::string> Out;
+			for (const FString& N : Names) Out.push_back(TCHAR_TO_UTF8(*N));
+			return Out;
+		};
+		Game.open = [Logos](const std::string& Name, fsh::Image& Out)
+		{
+			FImage Loaded, Bytes;
+			if (!FImageUtils::LoadImage(*(Logos / FString(UTF8_TO_TCHAR(Name.c_str()))), Loaded) || Loaded.SizeX < 1 || Loaded.SizeY < 1 || Loaded.SizeX > 8192 || Loaded.SizeY > 8192) return false;
+			Loaded.CopyTo(Bytes, ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+			const TArrayView64<FColor> From = Bytes.AsBGRA8();
+			Out = fsh::Image(static_cast<int>(Bytes.SizeX), static_cast<int>(Bytes.SizeY));
+			for (int64 I = 0; I < From.Num(); I++) { uint8* To = &Out.px[static_cast<size_t>(I) * 4]; To[0] = From[I].R; To[1] = From[I].G; To[2] = From[I].B; To[3] = From[I].A; }
+			return true;
+		};
+		Game.browse = [Logos] { IFileManager::Get().MakeDirectory(*Logos, true); FPlatformProcess::ExploreFolder(*Logos); };
 		if (!Game.start()) { Stage.Problem = UTF8_TO_TCHAR(Game.trouble.c_str()); return false; }
 		std::string Rest;
 		if (!fsh::supplies.read("rest.txt", Rest) || !UFshBody::ReadRest(Rest)) { Stage.Problem = TEXT("Content/Data/rest.txt is missing or damaged."); return false; }
@@ -402,12 +446,11 @@ struct AFshStage::FParts
 	{
 		Dressed = Game.staged;
 		Jobs.Reset();
-		for (auto& [Key, P] : People)
-		{
-			P.Body->DestroyComponent();
-			if (P.Head) P.Head->DestroyComponent();
-			if (P.Stick) P.Stick->DestroyComponent();
-		}
+		for (auto& [Key, P] : Coming) Leave(P);
+		Coming.Reset();
+		for (auto& [Key, P] : People) P.Who = nullptr;      // the match they were in is gone
+		if (Game.fitting.on) { Fit(); return; }
+		for (auto& [Key, P] : People) Leave(P);
 		People.Reset();
 		const fsh::Club& Host = fsh::clubOf(Match(), 0);
 		const std::string Name = Game.hall.name;
@@ -429,27 +472,104 @@ struct AFshStage::FParts
 		});
 		for (int32 T = 0; T < 2; T++)
 		{
-			Jobs.Add([this, T] { Teams[T].Numbers = Swap(Teams[T].Numbers, MakeTexture(fsh::numbersPicture(Club(T)), false, true)); });
-			for (int32 G = 0; G < 2; G++) Jobs.Add([this, T, G] { Teams[T].Jersey[G] = Swap(Teams[T].Jersey[G], MakeTexture(fsh::jerseyPicture(Club(T), Kit(T), G == 1), true, true)); });
-			Jobs.Add([this, T]
-			{
-				Teams[T].Gear = Swap(Teams[T].Gear, MakeTexture(fsh::gearPicture(Kit(T), false), true, true));
-				Teams[T].Stick = Swap(Teams[T].Stick, MakeTexture(fsh::goalieStickPicture(Kit(T)), true, true));
-			});
+			DressTeam(T);
 			for (const auto& P : Match().men[T]) Jobs.Add([this, Q = P.get()] { AddPerson(*Q, fsh::FigureKind::Skater); });
 			for (const auto& P : Match().keepers[T]) Jobs.Add([this, Q = P.get()] { AddPerson(*Q, fsh::FigureKind::Goalie); });
 		}
 		for (const auto& P : Match().officials) Jobs.Add([this, Q = P.get()] { AddPerson(*Q, fsh::FigureKind::Official); });
+		Jobs.Add([this] { Bring(); });
 		JobsAtStart = Jobs.Num();
+	}
+	/** The pictures a whole club shares. */
+	void DressTeam(int32 T)
+	{
+		Jobs.Add([this, T] { Teams[T].Numbers = Swap(Teams[T].Numbers, MakeTexture(fsh::numbersPicture(Club(T)), false, true)); });
+		for (int32 G = 0; G < 2; G++) Jobs.Add([this, T, G] { Teams[T].Jersey[G] = Swap(Teams[T].Jersey[G], MakeTexture(fsh::jerseyPicture(Club(T), Kit(T), G == 1), true, true)); });
+		Jobs.Add([this, T]
+		{
+			Teams[T].Gear = Swap(Teams[T].Gear, MakeTexture(fsh::gearPicture(Kit(T), false), true, true));
+			Teams[T].Stick = Swap(Teams[T].Stick, MakeTexture(fsh::goalieStickPicture(Kit(T)), true, true));
+		});
+	}
+	/** Everybody is dressed: they take the places of those who were there. */
+	void Bring()
+	{
+		for (auto& [Key, P] : People) Leave(P);
+		People = MoveTemp(Coming);
+		Coming.Reset();
+	}
+	/** In the mask studio only the ones who are looked at get dressed, and nobody waits for it. */
+	void Fit()
+	{
+		const std::vector<int> Cast = Game.fitting.cast;
+		if (Cast.empty()) return;
+		const int32 T = Cast[0] / 100;
+		DressTeam(T);
+		for (const auto& P : Match().keepers[T]) if (std::find(Cast.begin(), Cast.end(), P->key) != Cast.end()) Jobs.Add([this, Q = P.get()] { AddPerson(*Q, fsh::FigureKind::Goalie); });
+		for (const auto& P : Match().men[T]) if (std::find(Cast.begin(), Cast.end(), P->key) != Cast.end()) Jobs.Add([this, Q = P.get()] { AddPerson(*Q, fsh::FigureKind::Skater); });
+		Jobs.Add([this] { Bring(); });
+	}
+	/** What he changed on his mask or pads since the last frame. */
+	void Studio()
+	{
+		const fsh::Fitting& F = Game.fitting;
+		if (F.on != bPlain)
+		{
+			bPlain = F.on;
+			if (!Paper)
+			{
+				UMaterialInstanceDynamic* Grey = Skin(TEXT("M_Glow"));
+				Grey->SetTextureParameterValue(TEXT("Map"), Keep(MakeTexture(fsh::paperPicture(), true, false)));
+				Grey->SetScalarParameterValue(TEXT("Nits"), kWhite);
+				fsh::Solid Wall;                            // grey paper, 60 by 16 metres
+				const fsh::Vec3 Front{ 0, 0, 1 };
+				Wall.quad(Wall.add({ -30, 0, -6.2 }, Front, 0, 1), Wall.add({ 30, 0, -6.2 }, Front, 1, 1), Wall.add({ 30, 16, -6.2 }, Front, 1, 0), Wall.add({ -30, 16, -6.2 }, Front, 0, 0));
+				Paper = Shape(nullptr, false);
+				Put(*Paper, 0, Wall, Grey);
+			}
+			Paper->SetVisibility(F.on);
+			IceSkin->SetScalarParameterValue(TEXT("Plain"), F.on ? 1.f : 0.f);
+		}
+		if (!F.on) { Painted = Geared = 0; return; }
+		if (FPerson* G = People.Find(F.goalie); G && G->Who)
+		{
+			if (Painted != F.paint && !F.art.empty()) { Painted = F.paint; PaintMask(*G, F.art); }
+			if (Geared != F.gear) { Geared = F.gear; PaintGear(*G); }
+		}
 	}
 	const fsh::Club& Club(int32 T) const { return fsh::clubOf(Match(), T); }
 	const fsh::Kit& Kit(int32 T) const { return fsh::kitOf(Match(), T); }
 	/** The new texture takes the old one's place, and the old one may go. */
 	UTexture2D* Swap(UTexture2D* Old, UTexture2D* New) { if (Old) Stage.Kept.Remove(Old); return Keep(New); }
 
+	/** Which goalie of his club somebody is, from his key. */
+	int32 GoalieOf(const fsh::Person& P) const { return Club(P.team).G[1].number == P.info->number ? 1 : 0; }
+	/** His pads, gloves and the wires of his mask. */
+	void PaintGear(FPerson& Who)
+	{
+		const fsh::Person& P = *Who.Who;
+		const int32 G = GoalieOf(P), C = Match().club[P.team];
+		const fsh::GoalieGear Own = fsh::wardrobe.gearOf(C, G);
+		Who.Colours = Swap(Who.Colours, MakeTexture(fsh::gearPicture(Kit(P.team), true, &Own, Own.design.empty() ? fsh::Wardrobe::bornDesign(C, G) : Own.design, fsh::wardrobe.maskOf(C, G).cage), true, true));
+		Who.Gear->SetTextureParameterValue(TEXT("Color"), Who.Colours);
+	}
+	void PaintMask(FPerson& Who, const fsh::Image& Art)
+	{
+		const fsh::Person& P = *Who.Who;
+		const fsh::Mask Mask = fsh::wardrobe.maskOf(Match().club[P.team], GoalieOf(P));
+		Who.Mask = Swap(Who.Mask, MakeTexture(Art, true, true, true));
+		Who.Gear->SetTextureParameterValue(TEXT("Mask"), Who.Mask);
+		const fsh::Finish& Coat = fsh::finishOf(Mask.finish);
+		Who.Gear->SetScalarParameterValue(TEXT("Masked"), 1.f);
+		Who.Gear->SetVectorParameterValue(TEXT("Coat"), FLinearColor(static_cast<float>(Coat.rough), static_cast<float>(Coat.metal), static_cast<float>(Coat.flake)));
+		UMaterialInterface* Nothing = Find<UMaterialInterface>(TEXT("Materials/M_Nothing"));
+		Who.Body->SetMaterialByName(TEXT("M_Goalie_Bars"), Mask.wires == "bars" ? static_cast<UMaterialInterface*>(Who.Gear) : Nothing);
+		Who.Body->SetMaterialByName(TEXT("M_Goalie_Eyes"), Mask.wires == "bars" ? Nothing : static_cast<UMaterialInterface*>(Who.Gear));
+	}
+
 	void AddPerson(const fsh::Person& P, fsh::FigureKind Kind)
 	{
-		if (!P.info || People.Contains(P.key)) return;
+		if (!P.info || Coming.Contains(P.key)) return;
 		const bool bGoalie = Kind == fsh::FigureKind::Goalie, bOfficial = Kind == fsh::FigureKind::Official;
 		const FString K = bGoalie ? TEXT("Goalie") : bOfficial ? TEXT("Official") : TEXT("Skater");
 		FPerson New;
@@ -463,6 +583,9 @@ struct AFshStage::FParts
 		Dress(*New.Head);
 
 		UMaterialInstanceDynamic *Shirt = Skin(TEXT("M_Jersey")), *Gear = Skin(TEXT("M_Gear"));
+		New.Gear = Gear;
+		New.Who = &P;
+		New.Clothes = { Shirt, Gear };
 		for (UMaterialInstanceDynamic* M : { Shirt, Gear })
 		{
 			const FString Which = TEXT("T_") + K + (M == Shirt ? TEXT("_Jersey_") : TEXT("_Gear_"));
@@ -492,24 +615,20 @@ struct AFshStage::FParts
 			Shirt->SetVectorParameterValue(TEXT("EdgeColor"), Tint(Colours.edge));
 			New.Stick = Model(FString::Printf(TEXT("Characters/SM_Stick_%s_%s"), bGoalie ? TEXT("Goalie") : TEXT("Skater"), P.hand > 0 ? TEXT("L") : TEXT("R")));
 			UMaterialInstanceDynamic* Wood = Skin(TEXT("M_Stick"));
+			New.Clothes.Add(Wood);
 			if (bGoalie)
 			{
-				const int32 G = Club(T).G[1].number == P.info->number ? 1 : 0;
-				const fsh::Mask Mask = fsh::wardrobe.maskOf(Match().club[T], G);
-				const fsh::GoalieGear Own = fsh::wardrobe.gearOf(Match().club[T], G);
-				Gear->SetTextureParameterValue(TEXT("Color"), Keep(MakeTexture(fsh::gearPicture(Colours, true, &Own, Own.design.empty() ? fsh::Wardrobe::bornDesign(Match().club[T], G) : Own.design, Mask.cage), true, true)));
-				// the one who starts gets the finer picture of his mask
-				const int32 Wide = Match().goalies[T] == &P ? 2048 : 1024;
-				fsh::Image Art(Wide, Wide / 2);
-				const fsh::MaskJob Job = fsh::maskJob(Mask, Match().club[T]);
-				fsh::parallelRows(Wide / 2, [&](int From, int To) { fsh::maskRows(Art, Job, From, To); });
-				Gear->SetTextureParameterValue(TEXT("Mask"), Keep(MakeTexture(Art, true, true, true)));
-				const fsh::Finish& Coat = fsh::finishOf(Mask.finish);
-				Gear->SetScalarParameterValue(TEXT("Masked"), 1.f);
-				Gear->SetVectorParameterValue(TEXT("Coat"), FLinearColor(static_cast<float>(Coat.rough), static_cast<float>(Coat.metal), static_cast<float>(Coat.flake)));
-				UMaterialInterface* Nothing = Find<UMaterialInterface>(TEXT("Materials/M_Nothing"));
-				New.Body->SetMaterialByName(TEXT("M_Goalie_Bars"), Mask.wires == "bars" ? Gear : Nothing);
-				New.Body->SetMaterialByName(TEXT("M_Goalie_Eyes"), Mask.wires == "bars" ? Nothing : static_cast<UMaterialInterface*>(Gear));
+				PaintGear(New);
+				if (Game.fitting.on && !Game.fitting.art.empty()) PaintMask(New, Game.fitting.art);
+				else
+				{
+					// the one who starts gets the finer picture of his mask
+					const int32 Wide = Match().goalies[T] == &P ? 2048 : 1024;
+					fsh::Image Art(Wide, Wide / 2);
+					const fsh::MaskJob Job = fsh::maskJob(fsh::wardrobe.maskOf(Match().club[T], GoalieOf(P)), Match().club[T]);
+					fsh::parallelRows(Wide / 2, [&](int From, int To) { fsh::maskRows(Art, Job, From, To); });
+					PaintMask(New, Art);
+				}
 				Wood->SetTextureParameterValue(TEXT("Color"), Teams[T].Stick);
 			}
 			else
@@ -530,7 +649,7 @@ struct AFshStage::FParts
 		New.Body->SetMaterialByName(*(TEXT("M_") + K + TEXT("_Jersey")), Shirt);
 		New.Body->SetMaterialByName(*(TEXT("M_") + K + TEXT("_Gear")), Gear);
 		New.Show(false);
-		People.Add(P.key, New);
+		Coming.Add(P.key, New);
 	}
 
 	// ---- every frame ----------------------------------------------------------------------------------------------------
@@ -766,14 +885,16 @@ void AFshStage::Frame(double Seconds, const FVector2D& Size)
 		Job();
 	}
 	P.Quality();
-	P.Game.frame(bBusy ? 0.0 : Seconds, Size.X, Size.Y); // the match waits until everybody is dressed
+	const bool bWait = bBusy && !P.Game.fitting.on;
+	P.Game.frame(bWait ? 0.0 : Seconds, Size.X, Size.Y); // the match waits until everybody is dressed
 	if (P.Dressed == P.Game.staged)
 	{
+		P.Studio();
 		P.See(P.Game.picture, Size.X / Size.Y);
 		P.Players(P.Game.picture);
 		P.Rest(P.Game.picture, Seconds);
 	}
-	if (bBusy) P.Curtain();
+	if (bWait) P.Curtain();
 	P.Letters();
 }
 

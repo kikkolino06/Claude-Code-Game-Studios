@@ -86,14 +86,14 @@ MaskJob maskJob(const Mask& m, int club) {
   }
   return j;
 }
-void maskRows(Image& out, const MaskJob& job, int from, int to) {
+void maskRows(Image& out, const MaskJob& job, int from, int to, bool quick) {
   struct At { Vec3 c, r, u; double lr, lu, s, q; }; std::vector<At> at;
   for (const MaskJob::Put& q : job.puts) { At o; const double sa = std::sin(q.a), ca = std::cos(q.a), se = std::sin(q.e), ce = std::cos(q.e); o.c = { sa * ce, se, ca * ce }; o.r = { ca, 0, -sa }; o.u = { -sa * se, ce, -ca * se }; const auto egg = [](const Vec3& v) { return std::sqrt(v.x * kEgg.x * v.x * kEgg.x + v.y * kEgg.y * v.y * kEgg.y + v.z * kEgg.z * v.z * kEgg.z); }; o.lr = egg(o.r); o.lu = egg(o.u); o.s = std::sin(q.turn); o.q = std::cos(q.turn); at.push_back(o); }
-  const Paints P = paintsOf(job.mask); const double fine = kPi / out.h * 0.5;
+  const Paints P = paintsOf(job.mask); const double fine = kPi / out.h * 0.5; const int many = quick ? 1 : 4;
   for (int y = from; y < to; y++) for (int x = 0; x < out.w; x++) {
     Vec3 sum;
-    for (int k = 0; k < 4; k++) {
-      const double a = ((x + (k & 1 ? .75 : .25)) / out.w - .5) * kTau, e = (.5 - (y + (k & 2 ? .75 : .25)) / out.h) * kPi; const Vec3 d{ std::sin(a) * std::cos(e), std::sin(e), std::cos(a) * std::cos(e) }; Vec3 c = pattern(job.mask, P, d, fine);
+    for (int k = 0; k < many; k++) {
+      const double a = ((x + (quick ? .5 : k & 1 ? .75 : .25)) / out.w - .5) * kTau, e = (.5 - (y + (quick ? .5 : k & 2 ? .75 : .25)) / out.h) * kPi; const Vec3 d{ std::sin(a) * std::cos(e), std::sin(e), std::cos(a) * std::cos(e) }; Vec3 c = pattern(job.mask, P, d, fine);
       for (size_t i = 0; i < at.size(); i++) {
         const At& o = at[i]; const MaskJob::Put& q = job.puts[i]; const double t = clampd(dot(d, o.c), -1, 1); if (t < -.5) continue; double lx = dot(d, o.r), ly = dot(d, o.u); const double n = std::hypot(lx, ly), g = n > 1e-5 ? std::acos(t) / n : 1; lx *= g * o.lr; ly *= g * o.lu;
         const double rx = (o.q * lx + o.s * ly) / q.w * q.mirror, ry = (-o.s * lx + o.q * ly) / q.h; if (std::fabs(rx) > 1 || std::fabs(ry) > 1) continue;
@@ -101,7 +101,7 @@ void maskRows(Image& out, const MaskJob& job, int from, int to) {
       }
       sum = sum + c;
     }
-    uint8_t* o = out.at(x, y); const double v[3] = { sum.x / 4, sum.y / 4, sum.z / 4 }; for (int i = 0; i < 3; i++) o[i] = static_cast<uint8_t>(sat(fromLight(sat(v[i]))) * 255 + .5); o[3] = 255;
+    uint8_t* o = out.at(x, y); const double v[3] = { sum.x / many, sum.y / many, sum.z / many }; for (int i = 0; i < 3; i++) o[i] = static_cast<uint8_t>(sat(fromLight(sat(v[i]))) * 255 + .5); o[3] = 255;
   }
 }
 

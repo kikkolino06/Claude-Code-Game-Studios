@@ -9,7 +9,7 @@ namespace fsh {
 
 const char* const kRinks[6] = { "HARBOUR ICE HALL", "FOUNDRY GARDEN", "NORTHLIGHT ARENA", "ASHGROVE COLISEUM", "LANTERN PLACE", "DUSKMERE DOME" };
 namespace {
-const Colour INK = Colour::hex(0x0a1119), LINE = Colour::hex(0x2a3b4d), ICE = Colour::hex(0xeef4f7), DIM = Colour::hex(0xa9bac8), HOT = Colour::hex(0xffc531), WHITE{ 1, 1, 1 }, DARK = Colour::hex(0x1b2836), PANEL = Colour::hex(0x0c141d, .95), SOFT = Colour::hex(0x0a1119, .86);
+using namespace tone;
 std::string upper(std::string s) { for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); return s; }
 std::string sentence(std::string s) { if (!s.empty()) s[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(s[0]))); return s; }
 std::string num(double v) { return std::to_string(static_cast<int>(std::lround(v))); }
@@ -117,15 +117,20 @@ double drawGoals(Draw& d, const Match& W, double x, double y, double w, double m
 }
 
 // ---- buttons ------------------------------------------------------------------------------------------------------------
-void Ui::begin() { spots.clear(); typing = false; if (!pointer.down) held.clear(); if (pointer.moved || pointer.hit) for (const Spot& s : known) if (pointer.x >= s.x && pointer.x < s.x + s.w && pointer.y >= s.y && pointer.y < s.y + s.h) at = s.act; if (pointer.hit) for (const Spot& s : known) if (pointer.x >= s.x && pointer.x < s.x + s.w && pointer.y >= s.y && pointer.y < s.y + s.h) { events.push_back({ s.act, 0, 0 }); held = s.act; break; } }
-void Ui::end() {
-  known = spots; bool there = false; for (const Spot& s : known) there = there || s.act == at; if (!there && !known.empty()) { at = known[0].act; for (const Spot& s : known) if (s.first) at = s.act; } scroll = clampd(scroll - pointer.wheel * 3 * d.rem, 0, scrollMost); pointer.moved = pointer.hit = false; pointer.wheel = 0;
+void Ui::begin() {
+  spots.clear(); typing = false; top = -1e9; bottom = 1e9; if (!pointer.down) held.clear();
+  if (pointer.moved || pointer.hit) for (const Spot& s : known) if (s.under(pointer)) at = s.act;
+  if (pointer.hit) for (const Spot& s : known) if (s.under(pointer)) { events.push_back({ s.act, 0, 0 }); held = s.act; break; }
 }
-bool Ui::spot(const std::string& act, double x, double y, double w, double h, bool pick, bool first) { spots.push_back({ act, x, y, w, h, pick, first }); return at == act || (at.empty() && first); }
+void Ui::end() {
+  known = spots; bool there = false; for (const Spot& s : known) there = there || s.act == at; if (!there && !known.empty()) { at = known[0].act; for (const Spot& s : known) if (s.first) at = s.act; }
+  scroll = clampd(scroll + pointer.wheel * 3 * d.rem, 0, scrollMost); pointer.moved = pointer.hit = false; pointer.wheel = 0;
+}
+bool Ui::spot(const std::string& act, double x, double y, double w, double h, bool pick, bool first) { spots.push_back({ act, x, y, w, h, pick, first, top, bottom }); return at == act || (at.empty() && first); }
 bool Ui::key(const std::string& k) {
   const Spot* b = nullptr; for (const Spot& s : known) if (s.act == at) b = &s; if (!b) return false; if (k == "enter") { events.push_back({ b->act, b->pick ? 1 : 0, 0 }); return true; }
   const double x = k == "left" ? -1 : k == "right" ? 1 : 0, y = k == "up" ? -1 : k == "down" ? 1 : 0; if (x == 0 && y == 0) return false; if (x != 0 && b->pick) { events.push_back({ b->act, static_cast<int>(x), 0 }); return true; }
-  const Spot* best = nullptr; double bv = 1e9; for (const Spot& s : known) { if (&s == b) continue; const double px = s.x + s.w / 2 - b->x - b->w / 2, py = s.y + s.h / 2 - b->y - b->h / 2, f = px * x + py * y, o = mind(std::fabs(px), std::fabs(s.x - b->x)) * std::fabs(y) + std::fabs(py * x); if (f > 4 && f + o * 2.2 < bv) { bv = f + o * 2.2; best = &s; } } if (best) { at = best->act; if (best->y < 0) scroll += best->y - 4 * d.rem; if (best->y + best->h > d.H - 5 * d.rem) scroll += best->y + best->h - d.H + 7 * d.rem; scroll = clampd(scroll, 0, scrollMost); } return true;
+  const Spot* best = nullptr; double bv = 1e9; for (const Spot& s : known) { if (&s == b) continue; const double px = s.x + s.w / 2 - b->x - b->w / 2, py = s.y + s.h / 2 - b->y - b->h / 2, f = px * x + py * y, o = mind(std::fabs(px), std::fabs(s.x - b->x)) * std::fabs(y) + std::fabs(py * x); if (f > 4 && f + o * 2.2 < bv) { bv = f + o * 2.2; best = &s; } } if (best) { at = best->act; if (best->y < best->top) scroll += best->y - best->top - d.rem; if (best->y + best->h > best->bottom) scroll += best->y + best->h - best->bottom + d.rem; scroll = clampd(scroll, 0, scrollMost); } return true;
 }
 void Ui::button(const std::string& act, const std::string& text, double& x, double y, bool hot, bool first) { const double r = d.rem, w = fonts.width("bold", text, 1.4 * r) + 2.8 * r, h = 2.9 * r; const bool on = spot(act, x, y, w, h, false, first); d.rect(x, y, w, h, hot ? HOT : Colour::hex(0x22323f)); if (on) d.frame(x, y, w, h, .2 * r, ICE); d.text("bold", text, x + 1.4 * r, y + h / 2, 1.4 * r, hot ? Colour::hex(0x171207) : ICE); x += w + .8 * r; }
 void Ui::line(const std::string& act, const std::string& text, double x, double y, double w, bool first) { const double r = d.rem, h = 2.8 * r; if (w <= 0) w = fonts.width("bold", text, 1.85 * r) + 1.7 * r; const bool on = spot(act, x, y, w, h, false, first); if (on) d.rect(x, y, w, h, ICE); d.text("bold", text, x + .6 * r, y + h / 2, 1.85 * r, on ? INK : ICE); }

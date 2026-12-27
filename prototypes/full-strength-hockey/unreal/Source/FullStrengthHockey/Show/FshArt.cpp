@@ -67,6 +67,14 @@ std::string encodeQoi(const Image& m) {
   }
   o.append(7, '\0'); o += '\1'; return o;
 }
+std::string toText(const std::string& b) {
+  static const char* const k = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; std::string o; o.reserve(b.size() * 4 / 3 + 4); uint32_t v = 0; int n = 0;
+  for (const char c : b) { v = v << 8 | static_cast<uint8_t>(c); n += 8; while (n >= 6) { n -= 6; o += k[v >> n & 63]; } } if (n) o += k[v << (6 - n) & 63]; return o;
+}
+std::string fromText(const std::string& t) {
+  std::string o; o.reserve(t.size() * 3 / 4); uint32_t v = 0; int n = 0;
+  for (const char c : t) { const int q = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1; if (q < 0) continue; v = v << 6 | static_cast<uint32_t>(q); n += 6; if (n >= 8) { n -= 8; o += static_cast<char>(v >> n & 255); } } return o;
+}
 const Image& Supplies::picture(const std::string& name) {
   auto f = kept.find(name); if (f != kept.end()) return f->second;
   Image m; std::string s; if (read && read(name + ".qoi", s)) decodeQoi(s, m); return kept.emplace(name, std::move(m)).first->second;

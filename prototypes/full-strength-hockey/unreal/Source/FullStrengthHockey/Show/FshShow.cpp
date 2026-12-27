@@ -2,6 +2,7 @@
 // Question: Is a match more fun when what a player can do depends on where their head is looking?
 // Date: 2026-12-27
 #include "FshShow.h"
+#include "FshStudio.h"
 #include <algorithm>
 
 namespace fsh {
@@ -22,7 +23,7 @@ bool Show::start() {
   for (const char* n : kSounds) { Clip c; if (readWav(bytes(std::string("Sound/") + n + ".wav"), c)) sound.clips[n] = std::move(c); }
   for (const char* n : kShouts) for (int i = 0; i < 3; i++) { Clip c; const std::string id = n + std::to_string(i); if (readWav(bytes("Sound/" + id + ".wav"), c)) sound.clips[id] = std::move(c); }
   sound.speech.load(bytes("faces.bin")); wardrobe.born();
-  if (fetch) { settings.load(fetch("settings")); wardrobe.load(fetch("wardrobe")); }
+  if (fetch) { settings.load(fetch("settings")); wardrobe.load(fetch("wardrobe")); for (OwnLogo& l : wardrobe.logos) if (l.image.empty()) decodeQoi(fromText(fetch("logo-" + l.id)), l.image); }
   wardrobe.dress(); seedAt = 1 + settings.num("games") * 17; begin("watch", true);
   for (int i = 0; i < 900; i++) { W->step(kStep); W->fx.clear(); W->news.clear(); if (i > 300) { film.shoot(*W, kStep); marks.cut(film, kStep); } } // the lights go on over a game that is already going
   go("title"); return true;
@@ -30,7 +31,7 @@ bool Show::start() {
 
 // ---- one match -----------------------------------------------------------------------------------------------------
 void Show::begin(const std::string& k, bool demo) {
-  kind = k; const bool two = k == "two"; const Settings& V = settings; MatchOptions o; o.clubs[0] = V.num("home"); o.clubs[1] = V.num("away");
+  stagePlay.reset(); fitting = Fitting(); kind = k; const bool two = k == "two"; const Settings& V = settings; MatchOptions o; o.clubs[0] = V.num("home"); o.clubs[1] = V.num("away");
   if (!demo && k != "watch") { if (two) o.users = { 0, 1 }; else { o.users = { V.num("side") }; o.goalies[V.num("side")] = V.num("goalie"); } }
   wardrobe.dress(); tune.difficulty = V.num("level"); o.minutes = demo ? 5 : V.real("minutes"); o.playoff = V.on("playoff"); o.seed = seedAt; o.shootoutOnly = k == "shootout"; o.injuries = V.on("injuries");
   W = std::make_unique<Match>(o); film = Film(); replay.reset(); wipe.reset(); big.reset(); over = 0; talk = Talk(); talk.r = Random(seedAt * 3 + 1); wasCut = -1; wasPeriod = 1; wasClose = -1; hud.clear();
@@ -38,14 +39,15 @@ void Show::begin(const std::string& k, bool demo) {
   cams.cut = true; const std::string& c = V.text("camera"); cams.mode = two && (c == "chase" || c == "eyes") ? "side" : c;
   if (!demo) { seedAt += 17; settings.set("games", V.num("games") + 1); saveSettings(); }
 }
-void Show::go(const std::string& name) { scene = name; if (name == "title") { info = ScreenInfo(); ui.open("title"); } else if (name == "play") ui.open(""); cams.cut = true; }
+void Show::lineUp(const MatchOptions& o) { W = std::make_unique<Match>(o); film = Film(); film.shoot(*W, kStep); replay.reset(); wipe.reset(); big.reset(); spray.clear(); staged++; }
+void Show::go(const std::string& name) { scene = name; if (name == "studio") { ui.open("studio"); stagePlay = std::make_unique<Studio>(*this); picture.fade = 1; return; } if (name == "title") { info = ScreenInfo(); ui.open("title"); } else if (name == "play") ui.open(""); cams.cut = true; }
 /** The evening starts outside: the city, the walk-out, the warm-up. Any key goes on to the face-off. */
 void Show::evening(const std::string& k) { begin(k); start(k, true); }
 void Show::dropPuck() { stagePlay.reset(); picture.fade = 1; go("play"); if (kind != "watch") sound.organ(static_cast<int>(seedAt) % 4); }
 void Show::start(const std::string& k, bool begun) { if (!begun) begin(k); go("play"); if (k != "watch") sound.organ(static_cast<int>(seedAt) % 4); }
 void Show::openPage(const std::string& name, const std::string& title, const std::string& next) { back.push_back({ ui.page, scene }); info.kind = kind; info.title = title; info.next = next; info.engine = level; ui.open(name); }
 void Show::leave() { // one screen back
-  if (stagePlay && scene == "studio") { stagePlay.reset(); back.clear(); begin("watch", true); go("title"); return; }
+  if (stagePlay && scene == "studio") { stagePlay->close(); back.clear(); begin("watch", true); go("title"); return; }
   std::string page; if (!back.empty()) { page = back.back().first; back.pop_back(); }
   if (page.empty()) { if (scene == "pause") resume(); else if (scene == "title") { back.clear(); ui.open("title"); } return; }
   ui.open(page);
@@ -73,7 +75,9 @@ void Show::step(double dt) {
   if (scene == "opening" && stagePlay) { stagePlay->t += dt; stagePlay->step(dt); if (stagePlay->done || (stagePlay->t > 0.6 && ((!hit.empty() && !(hit.size() == 1 && hit.count("KeyM"))) || !pad.empty()))) dropPuck(); }
   else if (scene == "play") playStep(dt);
   else {
-    if (hit.count("Escape") || (scene == "pause" && hit.count("KeyP") && ui.page == "pause")) { if (scene == "pause" && ui.page == "pause") resume(); else if (ui.page != "title") leave(); }
+    if (ui.typing && stagePlay && (hit.count("Escape") || hit.count("Enter") || hit.count("NumpadEnter"))) stagePlay->act({ "word:done", 0, 0 });
+    else if (scene == "studio" && stagePlay && !ui.typing && hit.count("KeyZ") && (controls.down.count("ControlLeft") || controls.down.count("ControlRight"))) stagePlay->act({ "undo", 0, 0 });
+    else if (hit.count("Escape") || (scene == "pause" && hit.count("KeyP") && ui.page == "pause")) { if (scene == "pause" && ui.page == "pause") resume(); else if (ui.page != "title") leave(); }
     else if ((scene == "over" || scene == "rest") && hit.count("KeyR")) act({ "again", 0, 0 });
     else if (!ui.typing) for (const auto& [code, name] : { std::pair<const char*, const char*>{ "ArrowDown", "down" }, { "KeyS", "down" }, { "ArrowUp", "up" }, { "KeyW", "up" }, { "ArrowRight", "right" }, { "KeyD", "right" }, { "ArrowLeft", "left" }, { "KeyA", "left" }, { "Enter", "enter" }, { "NumpadEnter", "enter" }, { "Space", "enter" } }) if (hit.count(code)) { ui.key(name); break; }
     if (scene == "title") { W->wait = false; tick(dt); if (W->phase == Phase::Final && W->phaseT > 6) begin("watch", true); if (W->phase == Phase::Break) W->next(); }

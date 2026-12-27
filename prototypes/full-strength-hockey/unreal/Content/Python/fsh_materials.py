@@ -141,6 +141,7 @@ float near = smoothstep(.030, .004, px), close = smoothstep(.016, .004, px);
 float cut = saturate(mk.r*1.35 + gr.r*.30*near + g2.r*.16*smoothstep(.09, .02, px)), snow = saturate(mk.g + gr.g*.6*near);
 float2 e = .7/float2(w, h); float rx = mk.r - Texture2DSample(Marks, MarksSampler, mu + float2(e.x, 0.)).r, ry = mk.r - Texture2DSample(Marks, MarksSampler, mu + float2(0., e.y)).r;
 float4 art = Texture2DSample(Art, ArtSampler, deep/float2(64., 32.) + .5), ink = rink.paint(deep, px*1.15);
+ink.a *= 1. - Plain; art = lerp(art, float4(.80, .83, .86, 0.), Plain);                // in the studio nothing is painted on it
 float3 base = lerp(art.rgb, ink.rgb*float3(.93, .97, 1.), ink.a*.93); float inked = max(ink.a, art.a);
 float2 worn = Texture2DSampleLevel(Marks, MarksSampler, mu, 5.).rg; float keep = inked*smoothstep(.22, .62, max(worn.r*1.35, worn.g));
 cut *= 1. - .58*keep; snow *= 1. - .52*keep;                                         // however chewed up the top gets, the paint shows
@@ -269,7 +270,7 @@ def build(necks):
 
     k = Look("M_Ice", tangent_space_normal=False)
     c = k.code(ICE, 3, [("Normal", 3), ("Rough", 1), ("Shine", 1)], P=k.world(), Way=k.node(unreal.MaterialExpressionCameraVectorWS), Art=k.picture("Art", "T_White"), Marks=k.picture("Marks", "T_Zero"),
-               Grain=k.picture("Grain", "T_Ice_Grain"), Span=k.vector("Span", (62, 26.8, 0, 0)))
+               Grain=k.picture("Grain", "T_Ice_Grain"), Span=k.vector("Span", (62, 26.8, 0, 0)), Plain=k.number("Plain", 0))
     k.to("MP_BASE_COLOR", c, "return").to("MP_NORMAL", c, "Normal").to("MP_ROUGHNESS", c, "Rough").to("MP_SPECULAR", c, "Shine").done()
 
     white, none = (1, 1, 1, 1), (0, 0, 1, 1)

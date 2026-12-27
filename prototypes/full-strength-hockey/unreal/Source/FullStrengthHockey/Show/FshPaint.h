@@ -88,6 +88,7 @@ enum class Align { Left, Centre, Right };
 class Painter {
 public:
   explicit Painter(Image& target) : im(target) { clip[2] = target.w; clip[3] = target.h; }
+  int width() const { return im.w; }
   Affine now;                           // where shapes go
   double alpha = 1;
   bool erase = false;                   // rub out instead of painting

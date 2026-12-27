@@ -87,6 +87,9 @@ private:
 extern Supplies supplies;
 bool decodeQoi(const std::string& bytes, Image& out);
 std::string encodeQoi(const Image& image);
+/** Bytes as letters that any text file can hold, and back. */
+std::string toText(const std::string& bytes);
+std::string fromText(const std::string& text);
 
 /** A club's jersey, without names. */
 Image jerseyPicture(const Club& club, const Kit& kit, bool goalie);
@@ -115,6 +118,9 @@ Image ribbonPicture(const Match& W);
 constexpr int kBanners = 6;
 Image bannerPicture(const Club& home, int i);
 
+/** The photographer's grey paper behind a goalie in the mask studio. */
+Image paperPicture();
+
 // ---- the mask shop ------------------------------------------------------------------------------------------------------
 /** One point of a pattern: d is the way out from the middle of the head, in the mask's own space. */
 Colour patternAt(const Mask& m, const Vec3& d, double fine);
@@ -124,7 +130,8 @@ LayerArt layerArt(const Layer& l, int club, int px = 512);
 /** Paint a mask as a map of the head: across is once round from the back, up is from chin to crown. rows as for the ice. */
 struct MaskJob { Mask mask; struct Put { LayerArt art; double a, e, turn, mirror, w, h, alpha; }; std::vector<Put> puts; };
 MaskJob maskJob(const Mask& m, int club);
-void maskRows(Image& out, const MaskJob& job, int from, int to);
+/** quick: with rougher edges, for while it is being changed. */
+void maskRows(Image& out, const MaskJob& job, int from, int to, bool quick = false);
 /** Run f(from, to) over n rows on several threads. */
 void parallelRows(int n, const std::function<void(int, int)>& f);
 
