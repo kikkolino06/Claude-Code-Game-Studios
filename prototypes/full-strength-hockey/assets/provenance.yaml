@@ -16,6 +16,13 @@
   tool: "esbuild 0.28.2, one plain script for play from a file"
   date: 2026-12-27
   ships: true
+- path: vendor/effects.js
+  origin: licensed
+  source: {product: "postprocessing 6.39.6 and n8ao 2.1.2", url: https://github.com/pmndrs/postprocessing}
+  licence: {id: Zlib}
+  tool: "esbuild 0.28.2, one plain script for play from a file; n8ao (https://github.com/N8python/n8ao) is CC0-1.0"
+  date: 2026-12-27
+  ships: true
 - path: assets/models.js
   origin: code
   tool: "Blender 5.3.1 (bpy) with the scripts in tools/blender; faces and spectators start from MakeHuman's CC0 base mesh"
@@ -40,5 +47,12 @@
   tool: "rendered in Blender (Cycles) by tools/blender/crowd.py from MakeHuman figures"
   source: {product: "MakeHuman base mesh, targets and rig", url: https://github.com/makehumancommunity/makehuman}
   licence: {id: CC0-1.0}
+  date: 2026-12-27
+  ships: true
+- path: assets/fonts.js
+  origin: licensed
+  tool: "npm package @fontsource/barlow-condensed, latin subset, stored as base64"
+  source: {product: "Barlow Condensed", vendor: "Jeremy Tribby", url: https://github.com/jpt/barlow}
+  licence: {id: OFL-1.1}
   date: 2026-12-27
   ships: true

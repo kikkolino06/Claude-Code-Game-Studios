@@ -138,9 +138,9 @@
   };
   F.GOALIE_LIE = GLIE;
   /** A hand round the shaft at g. side: +1 left hand. d: down the shaft, towards the blade. */
-  function gripHand(g, d, side, from) {
+  function gripHand(g, d, side, from, under) {
     const X = side > 0 ? d : V.mul(d, -1);
-    let Y = V.sub(g, from);
+    let Y = under || V.sub(g, from);                                          // under: the lower hand's fingers close from below
     Y = V.mad(Y, X, -V.dot(Y, X));
     if (V.len(Y) < 0.02) Y = V.cross(X, [0, 1, 0]);
     Y = V.unit(Y);
@@ -171,7 +171,7 @@
     put(top, tw);
     s3(s, top > 0 ? S.EL : S.ER, [top * 0.75, -0.25, -0.75]);
     if (oneHand < 1) {
-      const G = V.mad(b, u, F.STICK.low + slide), lw = gripHand(G, d, hand, V.add(chest, [hand * 0.30, 0, 0]));
+      const G = V.mad(b, u, F.STICK.low + slide), lw = gripHand(G, d, hand, null, [-hand * 0.30, -1, -0.10]);
       const iw = hand > 0 ? S.HL : S.HRT, iy = hand > 0 ? S.LY : S.RY, iz = hand > 0 ? S.LZ : S.RZ;
       if (oneHand > 0) {
         s3(s, iw, V.lerp(lw.w, g3(s, iw), oneHand)); s3(s, iy, V.lerp(lw.Y, g3(s, iy), oneHand)); s3(s, iz, V.lerp(lw.Z, g3(s, iz), oneHand));
