@@ -58,7 +58,10 @@
     if (view) view.spray.update(dt); input.after(dt); snd.update(W, dt, scene === 'play' && !replay);
   }
   /** The match moves on by one step, and everybody hears about it. */
-  function tick(dt) { W.step(dt); film.shoot(W, dt); if (view) view.ice.cut(film, dt); listen(dt); }
+  function tick(dt) {
+    W.step(dt); film.shoot(W, dt); if (view) { if (W === was.rink && W.rules.period > was.period) view.ice.marks.fresh(0.6); was.rink = W; was.period = W.rules.period; view.ice.cut(film, dt); } // the ice is cleaned at every break
+    listen(dt);
+  }
 
   function play(dt, hit, pad) {
     if (hit.has('KeyP') || hit.has('Escape') || pad.has(9)) return pause(); if (hit.has('KeyV') && cams || pad.has(11)) { do cams.next(); while (W.users.length > 1 && (cams.mode === 'chase' || cams.mode === 'eyes')); V.camera = cams.mode; S.save(); hud.advice(cams.name, 1.6); }
@@ -144,7 +147,8 @@
 
   let last = clock.now(), acc = 0, lastFrame = performance.now(); window.ALPHA = 1;
   function advance(draws) {
-    const n = clock.now(), dt = Math.min(0.25, Math.max(0, n - last)); last = n; acc += dt; input.poll(); let k = 0;
+    const n = clock.now(), dt = Math.min(0.25, Math.max(0, n - last)); last = n; if (!ready) return; // nobody plays behind the loading screen
+    acc += dt; input.poll(); snd.work(); let k = 0;
     while (acc >= STEP && k++ < 16) { step(STEP); acc -= STEP; } if (k >= 16) acc = 0; window.ALPHA = acc / STEP;
     if (wantLevel && ready && (scene !== 'play' || W.phase === 'setup' || W.phase === 'dead') && wantLevel !== view.level) build(wantLevel); else if (wantLevel && ready && wantLevel === view.level) wantLevel = null;
     if (draws) { draw(window.ALPHA, dt || STEP); if (ready) pace(dt * 1000); }
@@ -156,7 +160,7 @@
     get state() { const k = W.puck, u = W.users[0], p = u && u.p, r = v => Math.round(v * 1000) / 1000; return { t: r(t), scene, period: W.rules.period, clock: r(W.rules.clock), phase: W.phase, score: W.rules.score.slice(), puck: { x: r(k.x), y: r(k.y), z: r(k.z) }, me: p ? { num: p.info ? p.info.num : 0, x: r(p.x), z: r(p.z), h: r(p.h), look: r(p.head.yaw), legs: r(p.legs === undefined ? 1 : p.legs), has: k.owner === p } : null, shots: W.stats.map(s => s.shots), hits: W.stats.map(s => s.hits), menu: menu.name }; },
     get events() { return events; }, get match() { return W; }, get view() { return view; }, get cams() { return cams; }, get ready() { return ready; }, get input() { return input; }, get sound() { return snd; }, get replay() { return replay; },
     press(code) { input.hit.add(code); snd.start(); }, hold(code, on = true) { on ? (input.down.add(code), input.hit.add(code)) : input.down.delete(code); },
-    step(n = 1, d = true, alpha = 1) { for (let i = 0; i < n; i++) step(STEP); if (d) draw(alpha, STEP); }, start, show, act,
+    step(n = 1, d = true, alpha = 1) { for (let i = 0; i < n; i++) step(STEP); snd.work(); if (d) draw(alpha, STEP); }, start, show, act,
   };
   addEventListener('tune', volumes);
   input.listen(() => { snd.start(); volumes(); });

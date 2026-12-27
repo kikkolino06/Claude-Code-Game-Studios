@@ -65,20 +65,20 @@
     }
     size(w, h) {
       this.w = w; this.h = h; const r = this.r, px = Math.min(this.q.px, Math.max(1, globalThis.devicePixelRatio || 1) * (this.q.px < 1 ? this.q.px : 1)) * this.scale;
-      r.setPixelRatio(px); r.setSize(w, h, false); const W = Math.round(w * px), H = Math.round(h * px); this.W = W; this.H = H; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.ice.mirror.size(W, H); this.compose(W, H);
+      r.setPixelRatio(px); r.setSize(w, h, false); const got = r.getDrawingBufferSize(new T3.Vector2()), W = got.x, H = got.y; this.W = W; this.H = H; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.ice.mirror.size(W, H); this.compose(W, H);
     }
     /** Dynamic resolution: 1 is the level's own size. */
     rescale(k) { k = M.clamp(Math.round(k * 20) / 20, 0.5, 1); if (k !== this.scale) { this.scale = k; this.size(this.w, this.h); } }
     compose(W, H) {
       const q = this.q; if (!q.post || !FX) return;
-      if (this.fx) { this.fx.setSize(W, H, false); if (this.ao) this.ao.setSize(W, H); return; }
+      if (this.fx) { this.fx.setSize(this.w, this.h, false); return; } // it takes the size of the page, and multiplies by the pixel ratio itself
       const c = (this.fx = new FX.EffectComposer(this.r, { frameBufferType: T3.HalfFloatType, multisampling: q.msaa, depthBuffer: true, stencilBuffer: false }));
       c.addPass(new FX.RenderPass(this.scene, this.camera));
       if (q.ao) { const a = (this.ao = new FX.N8AOPostPass(this.scene, this.camera, W, H)), g = a.configuration; g.aoRadius = 0.55; g.distanceFalloff = 0.6; g.intensity = 2.6; g.color = new T3.Color('#0a1018'); g.halfRes = q.ao < 2; g.gammaCorrection = false; a.setQualityMode(q.ao < 2 ? 'Performance' : 'Medium'); c.addPass(a); }
       if (q.dof) { this.dof = new FX.DepthOfFieldEffect(this.camera, { focusDistance: 5, focusRange: 6, bokehScale: 2.4, resolutionScale: 0.5 }); this.dofPass = new FX.EffectPass(this.camera, this.dof); this.dofPass.enabled = false; c.addPass(this.dofPass); }
       this.finish = new Finish(); const list = []; if (q.bloom) list.push((this.bloom = new FX.BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.55, luminanceSmoothing: 0.6, intensity: 0.42, radius: 0.66 })));
       c.addPass(new FX.EffectPass(this.camera, ...list, this.finish)); if (!q.msaa) c.addPass(new FX.EffectPass(this.camera, new FX.SMAAEffect({ preset: FX.SMAAPreset.MEDIUM })));
-      c.setSize(W, H, false);
+      c.setSize(this.w, this.h, false);
     }
     /** Dress the building and the people for a match. */
     stage(match) { this.match = match; this.people.cast(match); this.arena.dress(match); this.ice.paint(F.TEAMS[match.club[0]], match.arena || 'ARENA'); this.ice.marks.fresh(this.cheap ? 0.2 : 1); this.arena.nets.forEach(n => n.reset()); this.spray.clear(); this.r.toneMappingExposure = this.exposure; }

@@ -101,9 +101,11 @@
         case 'goal': if (e.team === 0) { this.play('horn', 0.8, null, 1, null, 0.4); this.play('cheer', 1.5, null, 1, this.crowd, 0.1); } else this.play('ooh', 0.7, null, 0.92, this.crowd, 0.1); break; case 'confetti': this.play('confetti', 0.8, null); break;
       }
     }
-    /** Every frame: the room's level, blades, and work left to do. */
+    /** Once a drawn frame: make a little more of the sound, however many steps the match took. */
+    work(ms = 4) { try { const end = performance.now() + ms; for (let n = 0; n < 4 && this.jobs && performance.now() < end; n++) if (this.jobs.next().done) this.jobs = null; } catch (e) { this.jobs = null; } }
+    /** Every step: the room's level and blades. */
     update(W, dt, playing) {
-      this.t += dt; if (!this.ac) return; try { const end = performance.now() + 5; while (this.jobs && performance.now() < end) if (this.jobs.next().done) { this.jobs = null; } } catch (e) { this.jobs = null; }
+      this.t += dt; if (!this.ac) return;
       const k = W.puck, X = Math.abs(k.x), want = !playing ? 0.5 : W.phase === 'play' || W.phase === 'shot' ? 0.32 + 0.55 * M.sat((X - 9) / 15) * (k.owner || H(k) > 5 ? 1 : 0.7) : 0.42; this.hum = M.damp(this.hum, want, 1.4, dt); if (this.bed) this.bed.gain.value = this.hum * 0.75;
       if (this.clapLeft > 0 && this.t >= this.clapAt) { this.play('clap', 0.5 * (this.clapLeft % 4 === 0 ? 1.2 : 1), null, 0.95 + 0.1 * r(), this.crowd, 0.2); this.clapLeft--; this.clapAt = this.t + this.clapGap; }
       if (!playing) return;

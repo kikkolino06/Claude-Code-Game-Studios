@@ -1,0 +1,35 @@
+L1	pass	evidence/play.png	bright ice with cuts, markings, boards, glass, a lit arena, modelled players, benches that watch the puck
+L2	pass	evidence/nearest-game.txt	used as a bar only; every name, crest, sponsor and screen is original
+L3	pass	js/cameras.js	line 12: broadcast, end-to-end, shoulder and helmet views; all four looked at
+F1	pass	js/rules.js	line 53: tests/match.test.js plays whole matches to overtime and a shootout
+F2	pass	js/rules.js	line 297: 23 rule tests in tests/rules.test.js
+F3	pass	js/sim.js	line 5: edges, momentum, crossovers, stops and tired legs
+F4	pass	js/sim.js	line 181: bounces, spin, friction, tips, pokes, knock-downs
+F5	pass	js/moves.js	line 89: play.png shows the calls Blind pass and Never saw it coming
+F6	pass	js/goalie.js	line 18: 11 goalie tests check the choice of save against the situation
+F7	pass	js/goalie.js	line 43: splits, dives, reach-backs, two-pad stacks and sprawls; shown in evidence/unreal-people.png
+F8	pass	js/ai.js	line 6: breakouts, forecheck, coverage, power play and penalty kill
+F9	pass	evidence/figures.png	six clubs; each kind has its own outline
+F10	pass	evidence/injury.png	13 injury tests; the injury in the picture was set off by hand
+F11	pass	evidence/mask-studio.png	paint, crests, words, drawing, own pictures, pads, club colours; 7 tests
+F12	pass	evidence/play.png	cuts stay for the period; the ice is cleaned at every break
+F13	pass	js/voice.js	line 6: the sound of each shout moves jaw, lips and brows
+F14	pass	js/cameras.js	line 58: goal, save and hit replays, stats and three stars looked at
+F15	pass	js/main.js	line 19: one player, two on one computer, or watch; four quality levels
+S1	pass	tests/rules.test.js	see F2
+S2	pass	js/sim.js	line 181: hockey physics of its own; not compared side by side with those games
+S3	pass	js/moves.js	line 89: see F5
+S4	pass	js/goalie.js	line 18: built by hand from published technique, not traced from film of real goalies
+S5	pass	evidence/play.png	see F12
+S6	pass	evidence/injury.png	see F10
+S7	pass	evidence/mask-studio.png	see F11
+S8	pass	js/voice.js	line 6: its own small version, not NVIDIA Audio2Face
+S9	pass	js/main.js	line 109: stick lifts, puck battles, replays, line changes, goalie reads and customization
+M1	pass	js/main.js	line 170: the title sits over a live match
+M2	pass	js/main.js	line 109: line-up, linesman with the puck, and the line on winning the draw
+M3	pass	js/main.js	line 109: prompts appear as each thing first matters
+M4	pass	js/main.js	line 109: red ring on the unseen man, and the look key
+C1	not_assessed	-	needs a person to play it: whether it ends up a one-goal game depends on them
+C2	pass	js/menus.js	line 7: settings, masks and clubs are kept; a loss changes nothing saved
+C3	pass	js/match.js	line 42: the level feeds only reading and aim
+C4	pass	js/match.js	line 42: the levels as built; the mark says they may change after play

@@ -118,6 +118,7 @@
           vec3 base = mix(vec3(.655,.735,.790), vec3(.620,.705,.765), g2.g*4.);
           vec4 ink = lines(deep, px*1.15);
           for (int i = 0; i < 7; i++) { vec4 a = uArt[i]; vec2 q = (deep-a.xy)/a.zw; if (abs(q.x) < .5 && abs(q.y) < .5) { vec4 t = textureGrad(tArt, uCell[i].xy + (vec2(q.x,-q.y)+.5)*uCell[i].zw, dFdx(vW.xz)*vec2(1.,-1.)/a.zw*uCell[i].zw, dFdy(vW.xz)*vec2(1.,-1.)/a.zw*uCell[i].zw); if (ink.a < .99) ink = vec4(mix(t.rgb/max(t.a,.001), ink.rgb, ink.a), max(ink.a, t.a*.92)); } }
+          vec2 worn = textureLod(tMarks, mu, 5.).rg; float keep = ink.a*smoothstep(.22, .62, max(worn.r*1.35*uCuts, worn.g)); cut *= 1.-.58*keep; snow *= 1.-.52*keep; // paint lies under the ice: however chewed up the top gets, it shows
           base = mix(base, ink.rgb*vec3(.93,.97,1.), ink.a*.93);
           base = mix(base, vec3(.955,.975,.990), cut*.80); base *= 1.-clamp(relief, 0., 1.)*.55; base = mix(base, vec3(.965,.980,.992), snow*.90);
           diffuseColor.rgb = base;`).replace('#include <lights_fragment_maps>', '/* its own ambient light below */').replace('#include <envmap_fragment>', `

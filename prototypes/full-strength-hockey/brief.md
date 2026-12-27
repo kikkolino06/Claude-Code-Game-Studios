@@ -57,21 +57,21 @@ On the default level the other team forechecks and scores on real chances from t
 - Outscore the other team over three periods; tied games go to overtime, then a shootout. Fewer goals at the end is a loss.
 
 ## Features
-- [ ] Five a side plus goalies, three periods, line changes on the fly, 3-on-3 overtime, shootout
-- [ ] The full rulebook: face-offs at nine dots, delayed offside with tag-up, hybrid icing, minors, double minors, majors, delayed calls, power plays, penalty shots, goalie rules, disallowed goals, too many men, puck out of play
-- [ ] Skating with edges, momentum, crossovers, hockey stops and tired legs
-- [ ] A puck with real bounces, spin and friction; sticks that catch, lift, tip, poke and break up passes; hits that knock players down
-- [ ] Heads that see: head and eye movement on every player, blind-side hits, looked-at passes, screened goalies, a heads-up button
-- [ ] Goalies who pick the save a pro would for the situation: angles, butterfly, butterfly slide, glove, blocker, post seal, poke check, rebounds, cover and puck play
-- [ ] Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic
-- [ ] Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play
-- [ ] Players, faces and equipment modelled in Blender, six original teams
-- [ ] Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken
-- [ ] A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer
-- [ ] A lit arena with reflective ice, blade marks you can see being cut and that stay for the period, crowd, scoreboard and goal lamps
-- [ ] Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows
-- [ ] Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound
-- [ ] One player against the computer, two players head to head on one computer, or watch; quality levels for laptops
+- [x] Five a side plus goalies, three periods, line changes on the fly, 3-on-3 overtime, shootout
+- [x] The full rulebook: face-offs at nine dots, delayed offside with tag-up, hybrid icing, minors, double minors, majors, delayed calls, power plays, penalty shots, goalie rules, disallowed goals, too many men, puck out of play
+- [x] Skating with edges, momentum, crossovers, hockey stops and tired legs
+- [x] A puck with real bounces, spin and friction; sticks that catch, lift, tip, poke and break up passes; hits that knock players down
+- [x] Heads that see: head and eye movement on every player, blind-side hits, looked-at passes, screened goalies, a heads-up button
+- [x] Goalies who pick the save a pro would for the situation: angles, butterfly, butterfly slide, glove, blocker, post seal, poke check, rebounds, cover and puck play
+- [x] Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic
+- [x] Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play
+- [x] Players, faces and equipment modelled in Blender, six original teams
+- [x] Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken
+- [x] A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer
+- [x] A lit arena with reflective ice, blade marks you can see being cut and that stay until the ice is cleaned at the break, crowd, scoreboard and goal lamps
+- [x] Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows
+- [x] Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound
+- [x] One player against the computer, two players head to head on one computer, or watch; quality levels for laptops
 
 ## Your systems
 - all of the rules · in the slice

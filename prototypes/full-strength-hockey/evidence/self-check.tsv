@@ -1,0 +1,61 @@
+time	2026-12-27 06:20:02
+keep	lines	0	pinned	0
+briefword	creating or adding	unlisted	no shot at evidence/mask-studio.png
+briefword	in NHL	unlisted	no shot at evidence/figures.png
+briefword	the NHL	shown	tests/rules.test.js
+checklist	L1	unlisted	-	Look: television-broadcast realism in 3D: bright reflective ice with skate marks, real rink markings, boards and glass, a full lit arena, players modelled in Blender with real faces, helmets, visors and gear. Ice white and cool, crowd dark and warm, two saturated team colours, red and blue lines as accents. Signature detail: every head on the ice, the bench and in the crowd follows the puck. Every figure modelled or drawn, no emoji, no plain circles.	
+checklist	L2	unlisted	-	References: the NHL 15 to NHL 27 console games (weight of the skating, loose pucks, goalies who read the shot, broadcast presentation), as the bar for realism, never as a source of names, logos, art or screens.	
+checklist	L3	unlisted	-	View: 3D · Camera: broadcast side view that follows the puck, with end-to-end, shoulder and helmet views to switch to *(guessed)*	
+checklist	F1	unlisted	-	Five a side plus goalies, three periods, line changes on the fly, 3-on-3 overtime, shootout	
+checklist	F2	unlisted	-	The full rulebook: face-offs at nine dots, delayed offside with tag-up, hybrid icing, minors, double minors, majors, delayed calls, power plays, penalty shots, goalie rules, disallowed goals, too many men, puck out of play	
+checklist	F3	unlisted	-	Skating with edges, momentum, crossovers, hockey stops and tired legs	
+checklist	F4	unlisted	-	A puck with real bounces, spin and friction; sticks that catch, lift, tip, poke and break up passes; hits that knock players down	
+checklist	F5	unlisted	-	Heads that see: head and eye movement on every player, blind-side hits, looked-at passes, screened goalies, a heads-up button	
+checklist	F6	unlisted	-	Goalies who pick the save a pro would for the situation: angles, butterfly, butterfly slide, glove, blocker, post seal, poke check, rebounds, cover and puck play	
+checklist	F7	unlisted	-	Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic	
+checklist	F8	unlisted	-	Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play	
+checklist	F9	unlisted	-	Players, faces and equipment modelled in Blender, six original teams	
+checklist	F10	unlisted	-	Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken	
+checklist	F11	unlisted	-	A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer	
+checklist	F12	unlisted	-	A lit arena with reflective ice, blade marks you can see being cut and that stay for the period, crowd, scoreboard and goal lamps	
+checklist	F13	unlisted	-	Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows	
+checklist	F14	unlisted	-	Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound	
+checklist	F15	unlisted	-	One player against the computer, two players head to head on one computer, or watch; quality levels for laptops	
+checklist	S1	unlisted	-	all of the rules · in the slice	
+checklist	S2	unlisted	-	physics like the NHL 15 to 27 games · in the slice	
+checklist	S3	unlisted	-	head and head movement · in the slice	
+checklist	S4	unlisted	-	goalie save animations used as real goalies use them, with desperation saves · in the slice	
+checklist	S5	unlisted	-	visible blade marks · in the slice	
+checklist	S6	unlisted	-	injuries · in the slice	
+checklist	S7	unlisted	-	customization, the goalie helmet above all · in the slice	
+checklist	S8	unlisted	-	audio to face, the game's own small version of the idea · in the slice	
+checklist	S9	unlisted	-	best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*	
+checklist	M1	unlisted	-	The title sits over a live match in the arena.	
+checklist	M2	unlisted	-	Pick a side and press Play: the teams line up at centre ice, the linesman holds the puck, and a line of text says how to win the draw.	
+checklist	M3	unlisted	-	The puck drops, a short prompt appears as each thing first matters (skate, pass, shoot), and your carrier's head drops to the puck when you stickhandle hard.	
+checklist	M4	unlisted	-	A defender steps up from the blind side: hold the look key, the head comes up, the threat is marked, and you slip the hit you could not see before.	
+checklist	C1	unlisted	-	On the default level the other team forechecks and scores on real chances from the first period; expect a one-goal game.	
+checklist	C2	unlisted	-	A loss costs the match, never progress.	
+checklist	C3	unlisted	-	Four difficulty levels change how fast opponents read the play and how true they shoot, never the rules or the physics.	
+checklist	C4	unlisted	-	*(provisional)*	
+browser	HeadlessChrome/159.0.0.0
+scene	play	0	title
+saved	play	64	localstorage	fsh-settings
+scene	play	65	play
+saved	play	95	localstorage	fsh-learned
+measure	step-time	play	8.327	132.400	620
+lane	play	stop	10.3	5559
+uncaught	play	0
+text	play	html	1071,25,1146,43	25.5	14.78	inside	Face-off won
+text	play	html	1168,25,1244,43	25.5	17.10	inside	68 N. Hakkola
+text	play	html	1091,56,1141,74	25.5	15.89	inside	Butterfly
+text	play	html	1163,56,1244,74	25.5	17.10	inside	30 M. Merriden
+text	play	html	477,551,583,574	25.5	17.07	inside	Face-off: press
+text	play	html	593,552,633,574	25.5	17.09	inside	Space
+text	play	html	95,248,334,300	25.5	17.79	inside	Full Strength
+text	play	html	90,266,430,414	25.5	17.79	inside	Hockey
+text	play	html	97,442,203,461	25.5	9.91	inside	Sharpening skates
+screen	play	drawn
+shot	play	prototypes/full-strength-hockey/evidence/play.png
+responds	same	308
+overlap	play	Full Strength	Hockey

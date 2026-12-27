@@ -1,0 +1,180 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-27 06:20:02"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: television-broadcast realism in 3D: bright reflective ice with skate marks, real rink markings, boards and glass, a full lit arena, players modelled in Blender with real faces, helmets, visors and gear. Ice white and cool, crowd dark and warm, two saturated team colours, red and blue lines as accents. Signature detail: every head on the ice, the bench and in the crowd follows the puck. Every figure modelled or drawn, no emoji, no plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/nearest-game.txt"
+    item: "References: the NHL 15 to NHL 27 console games (weight of the skating, loose pucks, goalies who read the shot, broadcast presentation), as the bar for realism, never as a source of names, logos, art or screens."
+  - id: L3
+    result: pass
+    evidence: "js/cameras.js"
+    item: "View: 3D · Camera: broadcast side view that follows the puck, with end-to-end, shoulder and helmet views to switch to *(guessed)*"
+  - id: F1
+    result: pass
+    evidence: "js/rules.js"
+    item: "Five a side plus goalies, three periods, line changes on the fly, 3-on-3 overtime, shootout"
+  - id: F2
+    result: pass
+    evidence: "js/rules.js"
+    item: "The full rulebook: face-offs at nine dots, delayed offside with tag-up, hybrid icing, minors, double minors, majors, delayed calls, power plays, penalty shots, goalie rules, disallowed goals, too many men, puck out of play"
+  - id: F3
+    result: pass
+    evidence: "js/sim.js"
+    item: "Skating with edges, momentum, crossovers, hockey stops and tired legs"
+  - id: F4
+    result: pass
+    evidence: "js/sim.js"
+    item: "A puck with real bounces, spin and friction; sticks that catch, lift, tip, poke and break up passes; hits that knock players down"
+  - id: F5
+    result: pass
+    evidence: "js/moves.js"
+    item: "Heads that see: head and eye movement on every player, blind-side hits, looked-at passes, screened goalies, a heads-up button"
+  - id: F6
+    result: pass
+    evidence: "js/goalie.js"
+    item: "Goalies who pick the save a pro would for the situation: angles, butterfly, butterfly slide, glove, blocker, post seal, poke check, rebounds, cover and puck play"
+  - id: F7
+    result: pass
+    evidence: "js/goalie.js"
+    item: "Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic"
+  - id: F8
+    result: pass
+    evidence: "js/ai.js"
+    item: "Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play"
+  - id: F9
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Players, faces and equipment modelled in Blender, six original teams"
+  - id: F10
+    result: pass
+    evidence: "evidence/injury.png"
+    item: "Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken"
+  - id: F11
+    result: pass
+    evidence: "evidence/mask-studio.png"
+    item: "A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer"
+  - id: F12
+    result: pass
+    evidence: "evidence/play.png"
+    item: "A lit arena with reflective ice, blade marks you can see being cut and that stay until the ice is cleaned at the break, crowd, scoreboard and goal lamps"
+  - id: F13
+    result: pass
+    evidence: "js/voice.js"
+    item: "Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows"
+  - id: F14
+    result: pass
+    evidence: "js/cameras.js"
+    item: "Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound"
+  - id: F15
+    result: pass
+    evidence: "js/main.js"
+    item: "One player against the computer, two players head to head on one computer, or watch; quality levels for laptops"
+  - id: S1
+    result: pass
+    evidence: "tests/rules.test.js"
+    item: "all of the rules · in the slice"
+  - id: S2
+    result: pass
+    evidence: "js/sim.js"
+    item: "physics like the NHL 15 to 27 games · in the slice"
+  - id: S3
+    result: pass
+    evidence: "js/moves.js"
+    item: "head and head movement · in the slice"
+  - id: S4
+    result: pass
+    evidence: "js/goalie.js"
+    item: "goalie save animations used as real goalies use them, with desperation saves · in the slice"
+  - id: S5
+    result: pass
+    evidence: "evidence/play.png"
+    item: "visible blade marks · in the slice"
+  - id: S6
+    result: pass
+    evidence: "evidence/injury.png"
+    item: "injuries · in the slice"
+  - id: S7
+    result: pass
+    evidence: "evidence/mask-studio.png"
+    item: "customization, the goalie helmet above all · in the slice"
+  - id: S8
+    result: pass
+    evidence: "js/voice.js"
+    item: "audio to face, the game's own small version of the idea · in the slice"
+  - id: S9
+    result: pass
+    evidence: "js/main.js"
+    item: "best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*"
+  - id: M1
+    result: pass
+    evidence: "js/main.js"
+    item: "The title sits over a live match in the arena."
+  - id: M2
+    result: pass
+    evidence: "js/main.js"
+    item: "Pick a side and press Play: the teams line up at centre ice, the linesman holds the puck, and a line of text says how to win the draw."
+  - id: M3
+    result: pass
+    evidence: "js/main.js"
+    item: "The puck drops, a short prompt appears as each thing first matters (skate, pass, shoot), and your carrier's head drops to the puck when you stickhandle hard."
+  - id: M4
+    result: pass
+    evidence: "js/main.js"
+    item: "A defender steps up from the blind side: hold the look key, the head comes up, the threat is marked, and you slip the hit you could not see before."
+  - id: C1
+    result: not_run
+    mark: not assessed
+    why: "needs a person to play it: whether it ends up a one-goal game depends on them"
+    item: "On the default level the other team forechecks and scores on real chances from the first period; expect a one-goal game."
+  - id: C2
+    result: pass
+    evidence: "js/menus.js"
+    item: "A loss costs the match, never progress."
+  - id: C3
+    result: pass
+    evidence: "js/match.js"
+    item: "Four difficulty levels change how fast opponents read the play and how true they shoot, never the rules or the physics."
+  - id: C4
+    result: pass
+    evidence: "js/match.js"
+    item: "*(provisional)*"
+measures:
+  - id: step-time
+    value: 132.400
+    unit: ms
+    by: browser
+    detail: "mean 8.327 ms, slowest 132.400 ms, 620 steps"

@@ -1,0 +1,19 @@
+very good graphics	reflective ice, shadows, real light from the building, lens and film effects, modelled people and cloth	evidence/play.png
+Blender	players, heads, helmets, sticks and crowd are built in Blender (tools/blender)	evidence/figures.png
+Unreal Engine	miss: Unreal 5.8 cannot be fetched or run on the machine that built this; the players, faces and clips are exported for it in unreal/	evidence/unreal-people.png
+the strongest repositories	three.js, postprocessing, n8ao and MakeHuman (vendor/, assets/provenance.yaml)	evidence/play.png
+head and head movement	every head and pair of eyes follows the play, and what a player sees decides his passes, hits and saves (js/moves.js, js/people.js)	evidence/figures.png
+save animations from real nhl goalies	22 saves chosen by situation from published goalie technique (js/goalie.js)	evidence/unreal-people.png
+skeleton tracking	miss: no footage can be opened here; the moves are posed by hand on the goalie's skeleton
+desperation saves	split, dive, two-pad stack, reach-back and sprawl, used when he is beaten (js/goalie.js)	evidence/unreal-people.png
+blade marks visible	every blade cuts the ice where it runs and the cuts stay for the period (js/ice.js)	evidence/play.png
+injuries	hits, blocks and high sticks can hurt a player; he is helped off and replaced (js/injuries.js)	evidence/injury.png
+goalie helmet very customizable	a mask studio with paints, patterns, finishes, crests, words, your own drawing or picture (js/studio.js)	evidence/mask-studio.png
+extra realistic, like in NHL 27	modelled faces with skin, eyes, teeth and sweat, cloth jerseys, broadcast cameras; it does not match a console game's players	evidence/figures.png
+NVIDIA audio to face	miss: it needs an NVIDIA card; the game drives faces from sound with its own small version (js/voice.js), and the exported heads carry the shapes it uses	evidence/unreal-faces.png
+TikTok videos	miss: the site cannot be reached from here
+all of the rules in an NHL game	the rulebook in js/rules.js and js/officials.js, with tests	tests/rules.test.js
+usable on a computer or a laptop	runs in a browser with four quality levels	evidence/play.png
+creating or adding	logos: draw one, load a picture from the computer, or use any club's crest (js/studio.js)	evidence/mask-studio.png
+in NHL	extra realistic, like in NHL 27: see that row	evidence/figures.png
+the NHL	all of the rules: see that row	tests/rules.test.js
