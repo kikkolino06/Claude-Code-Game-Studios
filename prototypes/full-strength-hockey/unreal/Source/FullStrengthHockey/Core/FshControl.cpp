@@ -73,7 +73,7 @@ void control(Match& W, User& u, double dt, bool passive) {
     if (press(&Input::change) && W.phase == Phase::Play) { W.changeAsk[t] = W.t + 4; W.say(NewsKind::Tip, "Line change", t); }
     if (press(&Input::pull)) { W.pullAsk[t] = W.pullAsk[t] != 0 ? 0 : 1; W.say(NewsKind::Tip, W.pullAsk[t] != 0 ? "Goalie to the bench when you have the puck" : "Goalie stays in", t); }
   }
-  if (passive || !p) { u.was = i; return; }
+  u.mate = nullptr; if (passive || !p) { u.was = i; return; }
 
   const bool has = k.owner == p; const double l = mind(1, hyp(i.x, i.z));
   p->wish.x = i.x; p->wish.z = i.z; p->wish.hustle = i.hustle && p->legs > 0.03; p->wish.brake = i.back && l < 0.1;
@@ -129,9 +129,11 @@ void control(Match& W, User& u, double dt, bool passive) {
     if (letGo(&Input::shoot) && a->load > 0.7) p->act = nullptr;
   }
   // pass: tap along the ice, hold to lift it over a stick; without the puck, switch skater
+  const Spot pointed{ i.aimX, i.aimZ };
+  const auto target = [&] { return passTarget(W, *p, ax, az, i.hasAim ? &pointed : nullptr); };
+  u.mate = has ? target() : nullptr;   // the ring on the ice shows whom a pass would find
   const auto send = [&](bool high) {
-    const Spot at{ i.aimX, i.aimZ };
-    if (Skater* q = passTarget(W, *p, ax, az, i.hasAim ? &at : nullptr)) startPass(W, p, q, high);
+    if (Skater* q = target()) startPass(W, p, q, high);
     else startPassAt(W, p, p->x + ax / ad * 14, p->z + az / ad * 14, high);
     u.passing = 0;
   };

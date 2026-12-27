@@ -212,7 +212,8 @@ struct User {
   Input in, was;
   double idle = 0, took = 0, busy = 0, scan = 0, passing = 0;
   bool automatic = false;
-  const Skater* at = nullptr;
+  const Skater* at = nullptr;           // whom his lifted head looks at
+  const Skater* mate = nullptr;         // the team-mate a pass would find now
   Skater* next = nullptr;
   std::vector<Threat> marks;
 };

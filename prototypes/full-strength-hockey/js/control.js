@@ -99,6 +99,7 @@
     }
     if (a && a.kind === 'one' && a.phase === 'load') { const s = shotAim(W, p, i); if (s) a.aim = s; p.face = Math.atan2(W.dir(t) * K.GOAL - p.x, a.aim.z - p.z) + 0.35 * p.hand; if (letGo('shoot') && a.load > 0.7) p.act = null; }
     // pass: tap along the ice, hold to lift it over a stick; without the puck, switch skater
+    u.mate = has ? F.passTarget(W, p, [ax, az], i.aim || null) : null; // the ring on the ice shows whom a pass would find
     const send = high => { const q = F.passTarget(W, p, [ax, az], i.aim || null); if (q) F.startPass(W, p, { to: q, saucer: high }); else F.startPass(W, p, { x: p.x + ax / ad * 14, z: p.z + az / ad * 14, saucer: high }); u.passing = 0; };
     if (press('pass')) { if (has) u.passing = 0.001; else if (!(a && a.kind === 'one')) { const q = W.nearest(t, p); if (q) { u.p = q; u.took = W.t; } } }
     else if (u.passing && has) { u.passing += dt; if (!i.pass) send(false); else if (u.passing > 0.20) send(true); } else u.passing = 0;

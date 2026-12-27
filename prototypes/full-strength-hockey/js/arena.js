@@ -136,7 +136,7 @@
       const e2 = many(box, edge, tops.map(([x0, z0, x1, z1, t]) => o => { o.position.set((x0 + x1) / 2, t, (z0 + z1) / 2); o.rotation.y = Math.atan2(x1 - x0, z1 - z0); o.scale.set(0.014, 0.012, H(x1 - x0, z1 - z0)); }), true); e2.renderOrder = 7;
       // cord for the goals and the high netting at the ends
       const gc = L.canvas(256, 256), gx = gc.getContext('2d'); gx.fillStyle = '#000'; gx.fillRect(0, 0, 256, 256); gx.strokeStyle = '#fff'; gx.lineWidth = 3.4; for (let i = -8; i <= 16; i++) { gx.beginPath(); gx.moveTo(i * 32, 0); gx.lineTo(i * 32 + 256, 256); gx.moveTo(i * 32, 256); gx.lineTo(i * 32 + 256, 0); gx.stroke(); }
-      const cord = L.tex(gc, { repeat: true }); this.nets = [-1, 1].map(s => new Net(s, scene, cord)); this.nets = [this.nets[1], this.nets[0]]; // the match keeps the +x net first
+      const cord = L.tex(gc, { repeat: true }); this.nets = [-1, 1].map(s => new Net(s, scene, cord)); this.nets = [this.nets[1], this.nets[0]]; // the +x net first, like the lamps; the match and its film keep -x first
       if (q.crowd > 0.3) { const p = [], u = [], ix = []; for (let e = 0; e < 2; e++) { const s0 = e ? laps[2] - 5 : c0 - 5, len = ARC * 2 + SZ + 10; for (let i = 0; i <= 40; i++) { const [x, z] = along(s0 + len * i / 40, 0.06), [x2, z2] = along(s0 + len * i / 40, 1.2), k = p.length / 3; p.push(x, K.glass(x), z, x2, 11, z2); u.push(i * len / 40 / 0.5, 0, i * len / 40 / 0.5, 15); if (i) ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } } const g2 = new T3.BufferGeometry(); g2.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g2.setAttribute('uv', new T3.Float32BufferAttribute(u, 2)); g2.setIndex(ix); const m = add(g2, new T3.MeshBasicMaterial({ color: '#05070a', alphaMap: cord, transparent: true, opacity: 0.55, side: T3.DoubleSide, depthWrite: false }), true); m.renderOrder = 8; this.high = m; }
       this.shiny.push([plastic, 6, 0.35], [this.glass.material, 9, 0.35, 0.30]);
       this.stands(q); this.furniture(); this.roof(); this.screens();
@@ -239,7 +239,7 @@
       u.uTime.value = this.t; u.uPuck.value.set(puck[0], puck[1], puck[2]);
       m.cheer = Math.max(0, m.cheer - dt * 0.16); m.groan = Math.max(0, m.groan - dt * 0.5); u.uMood.value.set(m.hum, Math.min(1, m.cheer), m.groan, 0);
       this.show = Math.max(0, this.show - dt); const beat = this.show > 0 ? 0.5 + 0.5 * Math.sin(this.t * 14) : 0; if (this.lampCol) u.uShow.value.copy(this.lampCol).multiplyScalar(0.55 * beat * Math.min(1, this.show));
-      for (let i = 0; i < 2; i++) { this.lamp[i] = Math.max(0, this.lamp[i] - dt); this.beacons[i].material.emissiveIntensity = this.lamp[i] > 0 ? 9 * (0.55 + 0.45 * Math.sin(this.t * 22)) * Math.min(1, this.lamp[i] * 2) : 0; this.nets[i].update(nets[i * 4], nets[i * 4 + 1], nets[i * 4 + 2], dt); }
+      for (let i = 0; i < 2; i++) { this.lamp[i] = Math.max(0, this.lamp[i] - dt); this.beacons[i].material.emissiveIntensity = this.lamp[i] > 0 ? 9 * (0.55 + 0.45 * Math.sin(this.t * 22)) * Math.min(1, this.lamp[i] * 2) : 0; const n = 4 - i * 4; this.nets[i].update(nets[n], nets[n + 1], nets[n + 2], dt); }
       this.rt.offset.x = (this.t * 0.012) % 1; this.clockT += dt; if (match && this.clockT > (this.message && this.message.until > this.t ? 0.12 : 0.25)) { this.clockT = 0; this.drawScreens(match); }
     }
   };
