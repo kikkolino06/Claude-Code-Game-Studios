@@ -177,8 +177,8 @@ def person(actors, name, body, clip, x, z, heading, club=None, face=None, late=0
     if club:
         c, kind = a.skeletal_mesh_component, "Goalie" if "Goalie" in body.get_name() else "Skater"
         for i, n in enumerate(c.get_material_slot_names()):
-            for part in ("Jersey", "Gear"):
-                if str(n) == f"M_{kind}_{part}":
+            for part, slot in (("Jersey", f"M_{kind}_Jersey"), ("Gear", f"M_{kind}_Gear"), ("Stick", "M_Stick_Goalie")):
+                if str(n) == slot:
                     m = unreal.load_asset(f"{ROOT}/Materials/MI_{club}_{kind}{part}")
                     if m:
                         c.set_material(i, m)

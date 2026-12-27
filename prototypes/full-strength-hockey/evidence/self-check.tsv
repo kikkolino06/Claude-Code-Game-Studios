@@ -1,55 +1,57 @@
-time	2026-12-27 06:20:02
+time	2026-12-27 11:49:23
 keep	lines	0	pinned	0
-briefword	creating or adding	unlisted	no shot at evidence/mask-studio.png
-briefword	in NHL	unlisted	no shot at evidence/figures.png
+briefword	creating or adding	shown	evidence/mask-studio.png
+briefword	in NHL	shown	evidence/figures.png
 briefword	the NHL	shown	tests/rules.test.js
-checklist	L1	unlisted	-	Look: television-broadcast realism in 3D: bright reflective ice with skate marks, real rink markings, boards and glass, a full lit arena, players modelled in Blender with real faces, helmets, visors and gear. Ice white and cool, crowd dark and warm, two saturated team colours, red and blue lines as accents. Signature detail: every head on the ice, the bench and in the crowd follows the puck. Every figure modelled or drawn, no emoji, no plain circles.	
-checklist	L2	unlisted	-	References: the NHL 15 to NHL 27 console games (weight of the skating, loose pucks, goalies who read the shot, broadcast presentation), as the bar for realism, never as a source of names, logos, art or screens.	
-checklist	L3	unlisted	-	View: 3D · Camera: broadcast side view that follows the puck, with end-to-end, shoulder and helmet views to switch to *(guessed)*	
-checklist	F1	unlisted	-	Five a side plus goalies, three periods, line changes on the fly, 3-on-3 overtime, shootout	
-checklist	F2	unlisted	-	The full rulebook: face-offs at nine dots, delayed offside with tag-up, hybrid icing, minors, double minors, majors, delayed calls, power plays, penalty shots, goalie rules, disallowed goals, too many men, puck out of play	
-checklist	F3	unlisted	-	Skating with edges, momentum, crossovers, hockey stops and tired legs	
-checklist	F4	unlisted	-	A puck with real bounces, spin and friction; sticks that catch, lift, tip, poke and break up passes; hits that knock players down	
-checklist	F5	unlisted	-	Heads that see: head and eye movement on every player, blind-side hits, looked-at passes, screened goalies, a heads-up button	
-checklist	F6	unlisted	-	Goalies who pick the save a pro would for the situation: angles, butterfly, butterfly slide, glove, blocker, post seal, poke check, rebounds, cover and puck play	
-checklist	F7	unlisted	-	Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic	
-checklist	F8	unlisted	-	Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play	
-checklist	F9	unlisted	-	Players, faces and equipment modelled in Blender, six original teams	
-checklist	F10	unlisted	-	Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken	
-checklist	F11	unlisted	-	A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer	
-checklist	F12	unlisted	-	A lit arena with reflective ice, blade marks you can see being cut and that stay for the period, crowd, scoreboard and goal lamps	
-checklist	F13	unlisted	-	Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows	
-checklist	F14	unlisted	-	Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound	
-checklist	F15	unlisted	-	One player against the computer, two players head to head on one computer, or watch; quality levels for laptops	
-checklist	S1	unlisted	-	all of the rules · in the slice	
-checklist	S2	unlisted	-	physics like the NHL 15 to 27 games · in the slice	
-checklist	S3	unlisted	-	head and head movement · in the slice	
-checklist	S4	unlisted	-	goalie save animations used as real goalies use them, with desperation saves · in the slice	
-checklist	S5	unlisted	-	visible blade marks · in the slice	
-checklist	S6	unlisted	-	injuries · in the slice	
-checklist	S7	unlisted	-	customization, the goalie helmet above all · in the slice	
-checklist	S8	unlisted	-	audio to face, the game's own small version of the idea · in the slice	
-checklist	S9	unlisted	-	best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*	
-checklist	M1	unlisted	-	The title sits over a live match in the arena.	
-checklist	M2	unlisted	-	Pick a side and press Play: the teams line up at centre ice, the linesman holds the puck, and a line of text says how to win the draw.	
-checklist	M3	unlisted	-	The puck drops, a short prompt appears as each thing first matters (skate, pass, shoot), and your carrier's head drops to the puck when you stickhandle hard.	
-checklist	M4	unlisted	-	A defender steps up from the blind side: hold the look key, the head comes up, the threat is marked, and you slip the hit you could not see before.	
-checklist	C1	unlisted	-	On the default level the other team forechecks and scores on real chances from the first period; expect a one-goal game.	
-checklist	C2	unlisted	-	A loss costs the match, never progress.	
-checklist	C3	unlisted	-	Four difficulty levels change how fast opponents read the play and how true they shoot, never the rules or the physics.	
-checklist	C4	unlisted	-	*(provisional)*	
+checklist	L1	pass	evidence/play.png	Look: television-broadcast realism in 3D: bright reflective ice with skate marks, real rink markings, boards and glass, a full lit arena, players modelled in Blender with real faces, helmets, visors and gear. Ice white and cool, crowd dark and warm, two saturated team colours, red and blue lines as accents. Signature detail: every head on the ice, the bench and in the crowd follows the puck. Every figure modelled or drawn, no emoji, no plain circles.	bright ice with cuts, markings, boards, glass, a lit arena, modelled players, benches that watch the puck
+checklist	L2	pass	evidence/nearest-game.txt	References: the NHL 15 to NHL 27 console games (weight of the skating, loose pucks, goalies who read the shot, broadcast presentation), as the bar for realism, never as a source of names, logos, art or screens.	used as a bar only; every name, crest, sponsor and screen is original
+checklist	L3	pass	js/cameras.js	View: 3D · Camera: broadcast side view that follows the puck, with end-to-end, shoulder and helmet views to switch to *(guessed)*	line 12: broadcast, end-to-end, shoulder and helmet views; all four looked at
+checklist	F1	pass	js/rules.js	Five a side plus goalies, three periods, line changes on the fly, 3-on-3 overtime, shootout	line 53: tests/match.test.js plays whole matches to overtime and a shootout
+checklist	F2	pass	js/rules.js	The full rulebook: face-offs at nine dots, delayed offside with tag-up, hybrid icing, minors, double minors, majors, delayed calls, power plays, penalty shots, goalie rules, disallowed goals, too many men, puck out of play	line 297: 23 rule tests in tests/rules.test.js
+checklist	F3	pass	js/sim.js	Skating with edges, momentum, crossovers, hockey stops and tired legs	line 5: edges, momentum, crossovers, stops and tired legs
+checklist	F4	pass	js/sim.js	A puck with real bounces, spin and friction; sticks that catch, lift, tip, poke and break up passes; hits that knock players down	line 181: bounces, spin, friction, tips, pokes, knock-downs
+checklist	F5	pass	js/moves.js	Heads that see: head and eye movement on every player, blind-side hits, looked-at passes, screened goalies, a heads-up button	line 89: play.png shows the calls Blind pass and Never saw it coming
+checklist	F6	pass	js/goalie.js	Goalies who pick the save a pro would for the situation: angles, butterfly, butterfly slide, glove, blocker, post seal, poke check, rebounds, cover and puck play	line 18: 11 goalie tests check the choice of save against the situation
+checklist	F7	pass	js/goalie.js	Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic	line 43: splits, dives, reach-backs, two-pad stacks and sprawls; shown in evidence/unreal-people.png
+checklist	F8	pass	js/ai.js	Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play	line 6: breakouts, forecheck, coverage, power play and penalty kill
+checklist	F9	pass	evidence/figures.png	Players, faces and equipment modelled in Blender, six original teams	six clubs; each kind has its own outline
+checklist	F10	pass	evidence/injury.png	Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken	13 injury tests; the injury in the picture was set off by hand
+checklist	F11	pass	evidence/mask-studio.png	A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer	paint, crests, words, drawing, own pictures, pads, club colours; 7 tests
+checklist	F12	pass	evidence/play.png	A lit arena with reflective ice, blade marks you can see being cut and that stay until the ice is cleaned at the break, crowd, scoreboard and goal lamps	cuts stay for the period; the ice is cleaned at every break
+checklist	F13	pass	js/voice.js	Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows	line 6: the sound of each shout moves jaw, lips and brows
+checklist	F14	pass	js/cameras.js	Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound	line 58: goal, save and hit replays, stats and three stars looked at
+checklist	F15	pass	js/opening.js	Opening cutscene before a match: the arena from outside with the city around it, both clubs skating out through the gate, warm-up shots, the goalies warming up; any key skips it	line 4: seven shots, city to goalie warm-ups, each looked at; any key skips; 3 tests
+checklist	F16	pass	evidence/figures.png	Players and goalies built, dressed and lit like the two game pictures the person sent, without their logos, brands or real faces	compared side by side with both pictures; still differs: shirt folds are softer, faces plainer, the blue brighter
+checklist	F17	pass	evidence/mask-studio.png	Goalie mask, pads, blocker and catching glove modelled after the pictures the person sent, with two pad designs and two cages, no maker's marks	mask, pads, blocker and glove in Blender from the three pictures, by eye; no maker's marks
+checklist	F18	pass	evidence/play.png	Physically based materials and textures, an anamorphic lens, screen-space reflections, procedural geometry and light in the air	js/surfaces.js, lens.js, reflect.js, build.js and air.js; all four quality levels looked at
+checklist	F19	pass	js/main.js	One player against the computer, two players head to head on one computer, or watch; quality levels for laptops	line 19: one player, two on one computer, or watch; four quality levels
+checklist	S1	pass	tests/rules.test.js	all of the rules · in the slice	see F2
+checklist	S2	pass	js/sim.js	physics like the NHL 15 to 27 games · in the slice	line 181: hockey physics of its own; not compared side by side with those games
+checklist	S3	pass	js/moves.js	head and head movement · in the slice	line 89: see F5
+checklist	S4	pass	js/goalie.js	goalie save animations used as real goalies use them, with desperation saves · in the slice	line 18: built by hand from published technique, not traced from film of real goalies
+checklist	S5	pass	evidence/play.png	visible blade marks · in the slice	see F12
+checklist	S6	pass	evidence/injury.png	injuries · in the slice	see F10
+checklist	S7	pass	evidence/mask-studio.png	customization, the goalie helmet above all · in the slice	see F11
+checklist	S8	pass	assets/lips.js	NVIDIA's Audio2Face on the shouting faces · in the slice	NVIDIA's network made the curves for the 39 shouts; NVIDIA's own plugin was not used
+checklist	S9	pass	js/main.js	best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*	line 109: stick lifts, puck battles, replays, line changes, goalie reads and customization
+checklist	M1	pass	js/main.js	The title sits over a live match in the arena.	line 178: the title sits over a live match
+checklist	M2	pass	js/main.js	Pick a side and press Play: the teams line up at centre ice, the linesman holds the puck, and a line of text says how to win the draw.	line 109: line-up, linesman with the puck, and the line on winning the draw
+checklist	M3	pass	js/main.js	The puck drops, a short prompt appears as each thing first matters (skate, pass, shoot), and your carrier's head drops to the puck when you stickhandle hard.	line 109: prompts appear as each thing first matters
+checklist	M4	pass	js/main.js	A defender steps up from the blind side: hold the look key, the head comes up, the threat is marked, and you slip the hit you could not see before.	line 109: red ring on the unseen man, and the look key
+checklist	C1	not_assessed	-	On the default level the other team forechecks and scores on real chances from the first period; expect a one-goal game.	needs a person to play it: whether it ends up a one-goal game depends on them
+checklist	C2	pass	js/menus.js	A loss costs the match, never progress.	line 7: settings, masks and clubs are kept; a loss changes nothing saved
+checklist	C3	pass	js/match.js	Four difficulty levels change how fast opponents read the play and how true they shoot, never the rules or the physics.	line 42: the level feeds only reading and aim
+checklist	C4	pass	js/match.js	*(provisional)*	line 42: the levels as built; the mark says they may change after play
 browser	HeadlessChrome/159.0.0.0
 scene	play	0	title
 saved	play	64	localstorage	fsh-settings
 scene	play	65	play
 saved	play	95	localstorage	fsh-learned
-measure	step-time	play	8.327	132.400	620
-lane	play	stop	10.3	5559
+measure	step-time	play	5.892	127.400	562
+lane	play	stop	9.4	3620
 uncaught	play	0
 text	play	html	1071,25,1146,43	25.5	14.78	inside	Face-off won
 text	play	html	1168,25,1244,43	25.5	17.10	inside	68 N. Hakkola
-text	play	html	1091,56,1141,74	25.5	15.89	inside	Butterfly
-text	play	html	1163,56,1244,74	25.5	17.10	inside	30 M. Merriden
 text	play	html	477,551,583,574	25.5	17.07	inside	Face-off: press
 text	play	html	593,552,633,574	25.5	17.09	inside	Space
 text	play	html	95,248,334,300	25.5	17.79	inside	Full Strength
@@ -57,5 +59,5 @@ text	play	html	90,266,430,414	25.5	17.79	inside	Hockey
 text	play	html	97,442,203,461	25.5	9.91	inside	Sharpening skates
 screen	play	drawn
 shot	play	prototypes/full-strength-hockey/evidence/play.png
-responds	same	308
+responds	same	128
 overlap	play	Full Strength	Hockey

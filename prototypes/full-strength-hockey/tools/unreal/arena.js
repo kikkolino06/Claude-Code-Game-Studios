@@ -16,13 +16,17 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     scene.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || !o.visible || skip.has(o) || o.userData.hide) return; const g = o.geometry, m = o.material, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; if (Array.isArray(m) || !/Standard|Physical|Basic/.test(m.type) || !P || !P.count || !N) return;
       if (m.map && !m.map.image) return; const seat = A.chairs && A.chairs.includes(o), glow = m.type.includes('Basic'), c = m.color, map = m.map ? (ids.has(m.map) || ids.set(m.map, ids.size), ids.get(m.map)) : -1;
-      const key = [glow, c.r.toFixed(3), c.g.toFixed(3), c.b.toFixed(3), glow ? 1 : m.roughness, glow ? 0 : m.metalness, m.transparent ? m.opacity : 1, map, seat].join(); let k = kinds.get(key);
-      if (!k) kinds.set(key, (k = { glow, seat, color: [c.r, c.g, c.b], rough: glow ? 1 : m.roughness, metal: glow ? 0 : m.metalness, alpha: m.transparent ? m.opacity : 1, map, p: [], n: [], u: [], i: [], two: m.side === T3.DoubleSide }));
+      const C = m.vertexColors && g.attributes.color, kind = (r, q, l) => { const key = [glow, r.toFixed(3), q.toFixed(3), l.toFixed(3), glow ? 1 : m.roughness, glow ? 0 : m.metalness, m.transparent ? m.opacity : 1, map, seat].join(); let k = kinds.get(key);
+        if (!k) kinds.set(key, (k = { glow, seat, color: [r, q, l], rough: glow ? 1 : m.roughness, metal: glow ? 0 : m.metalness, alpha: m.transparent ? m.opacity : 1, map, p: [], n: [], u: [], i: [], two: m.side === T3.DoubleSide })); return k; };
       if (map >= 0 && !pics[map]) { const im = m.map.image, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; cv.getContext('2d').drawImage(im, 0, 0); pics[map] = cv.toDataURL('image/png'); }
       const ix = g.index ? g.index.array : Array.from({ length: P.count }, (_, i) => i), many = o.isInstancedMesh ? o.count : 1;
       for (let t = 0; t < many; t++) {
-        m4.copy(o.matrixWorld); if (o.isInstancedMesh) { const l = new T3.Matrix4(); o.getMatrixAt(t, l); m4.multiply(l); } n3.getNormalMatrix(m4); const flip = m4.determinant() < 0, at = k.p.length / 3;
-        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m4); k.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyNormalMatrix(n3); k.n.push(v.x, v.y, v.z); k.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); }
+        m4.copy(o.matrixWorld); if (o.isInstancedMesh) { const l = new T3.Matrix4(); o.getMatrixAt(t, l); m4.multiply(l); } n3.getNormalMatrix(m4); const flip = m4.determinant() < 0, add = (k, i) => { v.fromBufferAttribute(P, i).applyMatrix4(m4); k.p.push(v.x, v.y, v.z); v.fromBufferAttribute(N, i).applyNormalMatrix(n3); k.n.push(v.x, v.y, v.z); k.u.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); };
+        if (C) { // painted point by point: one material for each colour
+          const step = x => Math.round(Math.pow(x, 1 / 2.2) * 16) / 16; for (let i = 0; i < ix.length; i += 3) { const T = [ix[i], ix[i + (flip ? 2 : 1)], ix[i + (flip ? 1 : 2)]], w = ['getX', 'getY', 'getZ'].map((f, a) => Math.pow(step(T.reduce((s, e) => s + C[f](e), 0) / 3 * [c.r, c.g, c.b][a]), 2.2)), k = kind(...w), at = k.p.length / 3; for (const e of T) add(k, e); k.i.push(at, at + 1, at + 2); } continue;
+        }
+        const k = kind(c.r, c.g, c.b), at = k.p.length / 3;
+        for (let i = 0; i < P.count; i++) add(k, i);
         for (let i = 0; i < ix.length; i += 3) k.i.push(at + ix[i], at + ix[i + (flip ? 2 : 1)], at + ix[i + (flip ? 1 : 2)]);
       }
     });

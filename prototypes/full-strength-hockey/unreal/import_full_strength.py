@@ -174,13 +174,15 @@ def main():
             mats[f"M_Face_{f:02d}"] = instance(f"MI_Face_{f:02d}", skin, .48, Color=t[f"T_Face_{f:02d}"])
             mats[f"M_Eye_{f:02d}"] = instance(f"MI_Eye_{f:02d}", skin, .06, Color=t[f"T_Eye_{f:02d}"])
             mats[f"M_Hair_{f:02d}"] = plain(f"M_Hair_{f:02d}", hair[f], .55)
-        for k in ("Skater", "Goalie"):
-            mats[f"M_Stick_{k}"] = instance(f"MI_Stick_{k}", skin, .42, Color=t[f"T_Stick_{k}"])
-        for n in t:                                          # every club, home and away: change a player's club by changing two materials
+        mats["M_Stick_Skater"] = instance("MI_Stick_Skater", skin, .42, Color=t["T_Stick_Skater"])
+        for n in t:                                          # every club, home and away: change a player's club by changing his materials
             for k in ("Skater", "Goalie"):
                 for part, base in (("Jersey", cloth), ("Gear", gear)):
                     if n.startswith("T_") and n.endswith(k + part) and n.count("_") == 3:
                         mats[n] = instance("MI" + n[1:], base, Color=t[n], Normal=t[f"T_{k}_{part}_N"], ORM=t[f"T_{k}_{part}_ORM"])
+            if n.endswith("_GoalieStick"):
+                mats[n] = instance("MI" + n[1:], skin, .42, Color=t[n])
+        mats["M_Stick_Goalie"] = mats["T_PVB_Home_GoalieStick"]
         mats["M_Official_Jersey"] = instance("MI_Official_Jersey", cloth, Color=t["T_Official_Jersey"], Normal=t["T_Official_Jersey_N"], ORM=t["T_Official_Jersey_ORM"])
         mats["M_Official_Gear"] = instance("MI_Official_Gear", gear, Color=t["T_Official_Gear"], Normal=t["T_Official_Gear_N"], ORM=t["T_Official_Gear_ORM"])
         for k, club in (("Skater", "KFF_Home"), ("Goalie", "PVB_Home")):

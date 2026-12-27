@@ -15,7 +15,11 @@ F11	pass	evidence/mask-studio.png	paint, crests, words, drawing, own pictures, p
 F12	pass	evidence/play.png	cuts stay for the period; the ice is cleaned at every break
 F13	pass	js/voice.js	line 6: the sound of each shout moves jaw, lips and brows
 F14	pass	js/cameras.js	line 58: goal, save and hit replays, stats and three stars looked at
-F15	pass	js/main.js	line 19: one player, two on one computer, or watch; four quality levels
+F15	pass	js/opening.js	line 4: seven shots, city to goalie warm-ups, each looked at; any key skips; 3 tests
+F16	pass	evidence/figures.png	compared side by side with both pictures; still differs: shirt folds are softer, faces plainer, the blue brighter
+F17	pass	evidence/mask-studio.png	mask, pads, blocker and glove in Blender from the three pictures, by eye; no maker's marks
+F18	pass	evidence/play.png	js/surfaces.js, lens.js, reflect.js, build.js and air.js; all four quality levels looked at
+F19	pass	js/main.js	line 19: one player, two on one computer, or watch; four quality levels
 S1	pass	tests/rules.test.js	see F2
 S2	pass	js/sim.js	line 181: hockey physics of its own; not compared side by side with those games
 S3	pass	js/moves.js	line 89: see F5
@@ -23,9 +27,9 @@ S4	pass	js/goalie.js	line 18: built by hand from published technique, not traced
 S5	pass	evidence/play.png	see F12
 S6	pass	evidence/injury.png	see F10
 S7	pass	evidence/mask-studio.png	see F11
-S8	pass	js/voice.js	line 6: its own small version, not NVIDIA Audio2Face
+S8	pass	assets/lips.js	NVIDIA's network made the curves for the 39 shouts; NVIDIA's own plugin was not used
 S9	pass	js/main.js	line 109: stick lifts, puck battles, replays, line changes, goalie reads and customization
-M1	pass	js/main.js	line 170: the title sits over a live match
+M1	pass	js/main.js	line 178: the title sits over a live match
 M2	pass	js/main.js	line 109: line-up, linesman with the puck, and the line on winning the draw
 M3	pass	js/main.js	line 109: prompts appear as each thing first matters
 M4	pass	js/main.js	line 109: red ring on the unseen man, and the look key

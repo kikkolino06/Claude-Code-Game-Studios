@@ -4,7 +4,7 @@
 kind: check-run/1
 engine: web
 browser: "HeadlessChrome/159.0.0.0"
-time: "2026-12-27 06:20:02"
+time: "2026-12-27 11:49:23"
 checks:
   - id: boots
     result: pass
@@ -101,6 +101,22 @@ brief_checklist:
     item: "Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound"
   - id: F15
     result: pass
+    evidence: "js/opening.js"
+    item: "Opening cutscene before a match: the arena from outside with the city around it, both clubs skating out through the gate, warm-up shots, the goalies warming up; any key skips it"
+  - id: F16
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Players and goalies built, dressed and lit like the two game pictures the person sent, without their logos, brands or real faces"
+  - id: F17
+    result: pass
+    evidence: "evidence/mask-studio.png"
+    item: "Goalie mask, pads, blocker and catching glove modelled after the pictures the person sent, with two pad designs and two cages, no maker's marks"
+  - id: F18
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Physically based materials and textures, an anamorphic lens, screen-space reflections, procedural geometry and light in the air"
+  - id: F19
+    result: pass
     evidence: "js/main.js"
     item: "One player against the computer, two players head to head on one computer, or watch; quality levels for laptops"
   - id: S1
@@ -133,8 +149,8 @@ brief_checklist:
     item: "customization, the goalie helmet above all · in the slice"
   - id: S8
     result: pass
-    evidence: "js/voice.js"
-    item: "audio to face, the game's own small version of the idea · in the slice"
+    evidence: "assets/lips.js"
+    item: "NVIDIA's Audio2Face on the shouting faces · in the slice"
   - id: S9
     result: pass
     evidence: "js/main.js"
@@ -174,7 +190,7 @@ brief_checklist:
     item: "*(provisional)*"
 measures:
   - id: step-time
-    value: 132.400
+    value: 127.400
     unit: ms
     by: browser
-    detail: "mean 8.327 ms, slowest 132.400 ms, 620 steps"
+    detail: "mean 5.892 ms, slowest 127.400 ms, 562 steps"

@@ -73,9 +73,10 @@ On the default level the other team forechecks and scores on real chances from t
 - [x] A lit arena with reflective ice, blade marks you can see being cut and that stay until the ice is cleaned at the break, crowd, scoreboard and goal lamps
 - [x] Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows
 - [x] Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound
-- [ ] Opening cutscene before a match: the arena from outside with the city around it, both clubs skating out through the gate, warm-up shots, the goalies warming up; any key skips it
-- [ ] Players and goalies built, dressed and lit like the two game pictures the person sent, without their logos, brands or real faces
-- [ ] Goalie mask, pads, blocker and catching glove modelled after the pictures the person sent, with two pad designs and two cages, no maker's marks
+- [x] Opening cutscene before a match: the arena from outside with the city around it, both clubs skating out through the gate, warm-up shots, the goalies warming up; any key skips it
+- [x] Players and goalies built, dressed and lit like the two game pictures the person sent, without their logos, brands or real faces
+- [x] Goalie mask, pads, blocker and catching glove modelled after the pictures the person sent, with two pad designs and two cages, no maker's marks
+- [x] Physically based materials and textures, an anamorphic lens, screen-space reflections, procedural geometry and light in the air
 - [x] One player against the computer, two players head to head on one computer, or watch; quality levels for laptops
 
 ## Your systems
@@ -86,7 +87,7 @@ On the default level the other team forechecks and scores on real chances from t
 - visible blade marks · in the slice
 - injuries · in the slice
 - customization, the goalie helmet above all · in the slice
-- audio to face, the game's own small version of the idea · in the slice
+- NVIDIA's Audio2Face on the shouting faces · in the slice
 - best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*
 
 ## Keep
@@ -100,9 +101,9 @@ On the default level the other team forechecks and scores on real chances from t
 - a season, a career or trades: grow it
 - a play-by-play commentator with a recorded voice: grow it
 - online play: needs a server
-- an Unreal Engine version: Unreal 5.8 (the newest release) cannot be fetched or run on the machine that builds this; the players are exported for it (`unreal/`), and `/setup-engine unreal` starts that version on a computer that has it
+- a playable Unreal Engine version: `unreal/` is a project for Unreal 5.8 that builds the rink with the players, saves and light, not the match; it was prepared here without Unreal and never opened in it, and `/setup-engine unreal` starts the full version on a computer that has it
 - NVIDIA's Audio2Face plugin inside Unreal: it needs an NVIDIA graphics card. The Audio2Face network itself did run, on the processor, and moves every shouting face in the game
-- learning from TikTok videos: the site cannot be reached from here
+- learning from TikTok videos: the site shows no videos without signing in, and video cannot be watched from here
 
 ## Build order
 1. One full match: skate, pass, shoot, hit, goalies, rules, clock, win or lose

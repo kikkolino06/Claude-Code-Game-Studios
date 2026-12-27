@@ -44,6 +44,16 @@
   licence: {id: "NVIDIA Open Model License"}
   date: 2026-12-27
   ships: true
+- path: unreal/Arena
+  origin: code
+  tool: "the game's own building, taken out by tools/unreal/arena.js and written as FBX by tools/unreal/export_arena.py"
+  date: 2026-12-27
+  ships: true
+- path: unreal/Textures
+  origin: code
+  tool: "the game's own pictures, saved by tools/unreal/dump.js and tools/unreal/arena.js"
+  date: 2026-12-27
+  ships: true
 - path: assets/textures-gear.js
   origin: code
   tool: "baked in Blender (Cycles) by tools/blender/build_body.py"

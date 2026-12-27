@@ -251,8 +251,8 @@ def stick(rig, kind):
     p, n = arr(g["p"], 3), arr(g["n"], 3)
     r = REST["stick"]
     uv = arr(g["uv"], 2).copy()
-    uv[:, 0] = (.04 + .92 * (uv[:, 0] % 1)) / G["decks"]
-    return mesh("Stick", rig, [(p @ r[:3, :3].T + r[:3, 3] / CM, n @ r[:3, :3].T, uv, arr(g["i"], 3, "<u4").astype(int), material(f"M_Stick_{kind.title()}", f"T_Stick_{kind.title()}.jpg", rough=.42), {"stick": np.ones(len(p))})])
+    uv[:, 0] = (.04 + .92 * (uv[:, 0] % 1)) / (1 if kind == "goalie" else G["decks"])            # a goalie's stick has a picture for each club
+    return mesh("Stick", rig, [(p @ r[:3, :3].T + r[:3, 3] / CM, n @ r[:3, :3].T, uv, arr(g["i"], 3, "<u4").astype(int), material(f"M_Stick_{kind.title()}", "T_PVB_Home_GoalieStick.jpg" if kind == "goalie" else "T_Stick_Skater.jpg", rough=.42), {"stick": np.ones(len(p))})])
 
 
 def save(name, anim=False):
