@@ -238,6 +238,100 @@ return lerp(dot(c.rgb, .333).xxx, c.rgb, .80)*Lit;
 """
 
 
+# ---- the town outside ----------------------------------------------------------------------------------------------------
+CITY = """
+struct FTown {
+  float h1(float2 a) { float3 q = frac(a.xyx*.1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y)*q.z); }
+  float n1(float2 a) { float2 i = floor(a), f = frac(a); f *= f*(3. - 2.*f); return lerp(lerp(h1(i), h1(i + float2(1., 0.)), f.x), lerp(h1(i + float2(0., 1.)), h1(i + 1.), f.x), f.y); }
+  float gauss(float a) { return exp(-a*a); }
+  float3 away(float3 c, float d, float y) { float k = 1. - exp(-d*.00072*exp(-max(y, 0.)*.0035)); return lerp(c, float3(.105, .100, .155) + float3(.10, .045, .010)*exp(-max(y, 0.)*.02), k); } // the evening's haze
+  float3 lane(float2 a, float id, float m, float px, float t) {                       // one lane of a street: white lamps come, red lamps go
+    float2 e = float2(id, m), g = float2(id*3., m + 5.); float mid = m*3.6 - 5.4, dir = m < 1.5 ? 1. : -1., v = 9. + 4.*h1(e), gap = 26. + 22.*h1(g), x = a.x - dir*t*v, i = floor(x/gap); e = float2(i, id + m*7.); float jit = h1(e);
+    float here = step(jit, .62), f = (frac(x/gap) - .5)*gap + (jit - .3)*9., w = max(.55, px*.6), l = max(.6, px*.7), ahead = (f - 2.2*dir)*dir;
+    float pair = gauss((a.y - mid - .7)/w) + gauss((a.y - mid + .7)/w), pool = gauss((a.y - mid)/2.2)*smoothstep(0., 3., ahead)*exp(-max(ahead, 0.)/7.);
+    return here*(float3(2.6, 2.4, 2.0)*gauss(ahead/l)*pair*.55/w + float3(2.2, .12, .06)*gauss((f + 2.2*dir)/l)*pair*.55/w + float3(.30, .27, .20)*pool);
+  }
+  float3 cars(float2 a, float id, float px, float t) { return lane(a, id, 0., px, t) + lane(a, id, 1., px, t) + lane(a, id, 2., px, t) + lane(a, id, 3., px, t); }
+};
+FTown town; const float3 p = float3(P.x, P.z - 300000., P.y)*.01, eye = float3(Eye.x, Eye.z - 300000., Eye.y)*.01, n = normalize(N.xzy); // metres, y up; the town stands three kilometres over the rink
+const int part = int(Part + .5); const float d = length(p - eye), t = Time, run = U.x + V.x; const float2 low = p.xz; float3 c = 0.; Alpha = 1.;
+const float2 step1 = abs(DDX(U)) + abs(DDY(U)); const float side = abs(n.x) > .5 ? p.z : p.x;
+float2 at = part == 5 ? float2(-(run/72. + t*.006), 1. - U.y) : part == 6 ? low/44. + .5 : U; const float4 map = Texture2DSample(Map, MapSampler, at);
+if (part == 0) {                                                                      // the sky
+  float3 a = normalize(p); float y = max(a.y, 0.), west = pow(max(dot(normalize(a.xz + 1e-5), normalize(float2(-.45, -.82)))*.5 + .5, 0.), 3.);
+  c = lerp(float3(.030, .045, .105), float3(.110, .115, .200), exp(-y*5.)) + float3(.95, .34, .10)*west*exp(-y*9.)*.75 + float3(.55, .16, .28)*west*exp(-y*4.)*.22;
+  float2 q = a.xz/(max(a.y, -.1) + .16); float cl = town.n1(q*1.1 + t*.004)*.55 + town.n1(q*2.7 - t*.006)*.28 + town.n1(q*6.1)*.17, k = smoothstep(.48, .78, cl)*smoothstep(0., .10, y);
+  c = lerp(c, c*.55 + float3(.55, .20, .12)*west*exp(-y*4.)*.5 + float3(.045, .040, .055), k*.85); c += step(.9965, town.h1(floor(a.xz/(max(a.y, 0.) + .4)*260.)))*(1. - k)*smoothstep(.18, .5, y)*.35;
+  return town.away(c, 1800.*(1. - smoothstep(0., .16, y)), y*900.)*Nits;
+} else if (part == 1) {                                                               // streets, the square, the water
+  float px = d*.0011; float2 b = low/92., id = floor(b + .5), q = (b - id)*92., road = 46. - abs(q), rid = floor(b) + .5, across = low - rid*92.; bool sq = max(abs(low.x), abs(low.y)) < 127.;
+  float wet = town.n1(low*.35)*.6 + town.n1(low*1.3)*.4; c = float3(.045, .046, .055)*(.7 + .6*wet);
+  if (!sq && low.y < 542.8) {
+    bool a = road.x < 11., e = road.y < 11.;
+    if (a || e) {
+      c = float3(.022, .023, .029)*(.7 + .7*wet);
+      if (a != e) { float2 s = a ? float2(low.y, across.x) : float2(low.x, across.y); c += .16*smoothstep(.22 + px, .12, abs(s.y))*step(.5, frac(s.x/7.))*smoothstep(400., 60., d) + town.cars(s, a ? rid.x*2. + 100. : rid.y*2. + 301., px, t); }
+      else { float z = max(abs(across.x), abs(across.y)); c += .10*step(.5, frac((abs(across.x) > abs(across.y) ? across.y : across.x)/1.6))*step(8.6, z)*step(z, 10.6)*smoothstep(260., 60., d); }
+    }
+    float w = (road.x < road.y ? low.y : low.x) + 11.5; float2 l = float2(min(road.x, road.y) - 12.2, w - 23.*floor(w/23.) - 11.5); float lamp = dot(l, l);
+    c += float3(1., .60, .28)*exp(-lamp/60.)*.20 + float3(1.9, 1.25, .65)*exp(-lamp/max(.5, px*px*1.2))*min(1., .8/max(px, .4));
+  } else if (sq) {                                                                    // paving in rings round the arena, light from the glass and the ribbon
+    float r = length(low*float2(.80, 1.)), ring = smoothstep(.10 + px, .04, abs(frac(r/6.) - .5)*6.), spoke = smoothstep(.12 + px, .05, abs(frac(atan2(low.y, low.x)*12./3.14159) - .5)*r*.26), glow = exp(-max(r - 60., 0.)/16.);
+    c = float3(.090, .092, .105)*(.75 + .5*wet) - .02*max(ring, spoke*.6)*smoothstep(220., 60., d) + (float3(1., .82, .58)*.30 + B.rgb*.34)*glow*(.75 + .5*wet);
+    float2 l = low + 14.; l = l - 28.*floor(l/28.) - 14.; c += float3(1., .85, .62)*exp(-dot(l, l)/26.)*.14*step(72., r);
+  } else {                                                                            // the harbour gives back what stands behind it
+    float2 w = low*float2(.12, .5) + float2(0., t*.25); float rip = town.n1(w) + .5*town.n1(w*2.7 + 3.) - .75, col = floor(low.x/5.), str = town.h1(float2(col, 2.)), far = exp(-(low.y - 542.8)/(60. + 160.*town.h1(float2(col, 9.))));
+    c = float3(.030, .036, .060) + float3(.13, .085, .075)*(.5 + .5*rip) + lerp(float3(1., .62, .30), float3(.6, .8, 1.), step(.75, str))*step(.45, str)*far*max(0., .5 + rip*1.5)*.5; c *= .8 + .4*smoothstep(0., 3., low.y - 542.8);
+  }
+  return town.away(c, d, 0.)*Nits;
+} else if (part == 2) {                                                               // buildings: U.x is a number of their own, V their height and foot
+  float s = floor(U.x*16. + .5)/16., lit = dot(n, normalize(float3(-.45, .35, -.82)))*.5 + .5, base = exp(-max(p.y, 0.)/14.);
+  float3 wall = lerp(float3(.055, .060, .078), float3(.115, .082, .070), town.h1(float2(s, 3.)))*(.35 + .9*lit) + float3(1., .62, .30)*.085*base*(.6 + .8*town.n1(low*.03));
+  float kind = town.h1(float2(s, 7.)); float2 size = float2(kind < .35 ? 1.6 : kind < .7 ? 3.0 : 5.5, kind < .7 ? 3.4 : 3.8), q = float2(side, p.y)/size, id = floor(q), f = frac(q), w = PX/size;
+  if (s < -1.5) c = wall*.8;
+  else if (s < 0.) c = .03 + float3(2.4, .10, .05)*smoothstep(.96, .98, (p.y - V.y)/max(V.x, 1.))*(.35 + .65*step(.5, frac(t*.45 + U.y)));       // the red lamp on a mast
+  else if (n.y > .5) c = float3(.030, .032, .040) + .05*float3(.9, .95, 1.1)*town.n1(low*.22);                                                       // roofs with a little snow
+  else {
+    float room = town.h1(id + floor(s*7.) + (abs(n.x) > .5 ? 31. : 0.)), storey = town.h1(float2(id.y, s*3. + 1.)), on = step(room, .30 + .34*step(.72, storey)*step(.5, kind) + .12*base);
+    float2 e = kind < .7 ? float2(.20, .24) : float2(.05, .16), o = smoothstep(e - w, e + w, f)*(1. - smoothstep(1. - e - w, 1. - e + w, f)); float mush = smoothstep(.35, 1.1, max(w.x, w.y)), pane = lerp(o.x*o.y, (1. - 2.*e.x)*(1. - 2.*e.y), mush); on = lerp(on, .36, mush);
+    float3 warm = lerp(float3(1.0, .68, .36), float3(.80, .90, 1.0), step(.72, town.h1(float2(s, 11.) + id*.013))), sky = lerp(float3(.16, .11, .15), float3(.05, .07, .14), saturate(p.y/160.))*(.4 + .8*lit); // glass gives back the evening
+    c = lerp(wall, sky*.55, pane*.8) + warm*pane*on*lerp(.25 + 1.5*pow(town.h1(id*1.7 + s), 3.), .55, mush)*1.05;
+    float crown = smoothstep(V.y + V.x - 5., V.y + V.x - 4., p.y)*step(.80, town.h1(float2(s, 19.)))*step(60., V.x); c += crown*lerp(float3(.35, .75, 1.3), float3(1.3, .55, .25), town.h1(float2(s, 23.)));
+  }
+} else if (part == 3) {                                                               // the glass hall: people and stairs behind it, fins in front
+  float2 q = float2(run/2.4, p.y/4.2), i = floor(q), f = frac(q), w = float2(step1.x/2.4, PX.y/4.2); float bar = max(smoothstep(.05 + w.x, .03, min(f.x, 1. - f.x)), smoothstep(.035 + w.y, .02, min(f.y, 1. - f.y)));
+  float shop = town.h1(float2(floor(run/9.), i.y)); c = lerp(float3(1.05, .74, .42), float3(.95, .88, .78), shop)*(.34 + .55*town.n1(float2(run*.16, i.y*3.)))*(1. - .25*f.y); c = lerp(c, B.rgb*1.1, step(.86, shop)*.7);
+  float2 m = float2(run/1.15 + t*.15*sin(i.y + 1.), f.y*4.2); float who = town.h1(float2(floor(m.x), i.y + 3.)); c *= 1. - .62*step(who, .55)*smoothstep(.34, .22, abs(frac(m.x) - .5))*step(m.y, 1.55 + .3*who)*smoothstep(160., 40., d);
+  c *= (1. - .8*bar)*(.8 + .35*smoothstep(8., 0., p.y));
+} else if (part == 4) {                                                               // the bowl: folded metal with thin lines of light in the club's colour
+  float f = frac(run/3.6 + .35*sin(U.y*3.14)), w = step1.x/3.6, fold = abs(f - .5)*2.; c = float3(.105, .112, .135)*(.45 + .9*(.5 + .5*n.y))*(.72 + .5*fold) + float3(.35, .17, .10)*max(dot(n, normalize(float3(-.45, .1, -.82))), 0.)*.5;
+  c += B.rgb*smoothstep(.035 + w, .015, abs(f - .5))*(.35 + 1.1*(.55 + .45*sin(run*.05 - t*1.6)))*smoothstep(0., .15, U.y)*smoothstep(1., .85, U.y) + float3(1., .74, .45)*.12*smoothstep(.25, 0., U.y);
+} else if (part == 5) {                                                               // the ribbon of light
+  c = lerp(A.rgb*.35 + .02, map.rgb*1.7, map.a)*lerp(1., .82 + .18*step(.25, frac(run*4.))*step(.25, frac(U.y*36.)), smoothstep(60., 15., d)) + B.rgb*1.4*max(smoothstep(.05, .02, U.y), smoothstep(.95, .98, U.y));
+} else if (part == 6) {                                                               // the roof and its crest
+  float f = abs(frac(U.x) - .5)*2., w = step1.x*2.; c = (float3(.125, .135, .165)*(.55 + .6*town.n1(low*.09)) + float3(.30, .14, .10)*max(dot(n, normalize(float3(-.6, .35, -.72))), 0.)*.35)*(1. - .30*smoothstep(1. - .10 - w, 1., f)*(1. - U.y)) + B.rgb*.9*smoothstep(.02, 0., U.y);
+  if (max(abs(low.x), abs(low.y)) < 22.) c = lerp(c, map.rgb*.85, map.a); float2 l = abs(low) - float2(38., 26.); c += float3(2.2, .12, .06)*exp(-dot(l, l)*.8)*step(.5, frac(t*.5));
+} else if (part == 7) c = float3(.09, .095, .115) + float3(1., .80, .52)*.9*step(n.y, -.5)*(.6 + .4*step(.5, frac(p.x/3.))) + B.rgb*1.5*step(.5, n.z)*smoothstep(.45, .35, abs(p.y - 8.75)); // the canopy
+else if (part == 8) c = float3(.12, .125, .14) + float3(1., .78, .50)*.35*smoothstep(3., 8.5, p.y);
+else if (part == 9) { c = map.rgb*2.*map.a + B.rgb*.25*(1. - map.a); Alpha = map.a; }  // the arena's name over the doors
+else c = pow(max(Tint, 0.), 2.2)*U.x;                                                 // people, trees and lamp posts bring their own colours
+return town.away(c, d, p.y)*Nits;
+"""
+WALK = """
+float t = Time*1.25 + Own.x*60., go = t - 34.*floor(t/34.), s = sin(Time*5.5 + Own.x*40.);   // everybody who walks goes 34 metres to the doors, over and over
+float2 to = Way*(go + Own.y*s); return float3(to, .03*abs(s)*dot(Way, Way))*100.*step(9.5, Part);
+"""
+PASSAGE = """
+float3 a = float3(P.x - Door.x, P.z, Door.y - P.y)*.01, e = float3(Eye.x - Door.x, Eye.z, Door.y - Eye.y)*.01; a.z = -a.z; e.z = -e.z;  // a passage behind the doorway, drawn on one flat sheet
+float3 d = normalize(a - e), w = (float3(d.x > 0. ? 1.6 : -1.6, d.y > 0. ? 3.4 : 0., -11.) - a)/d; float k = min(w.x, min(w.y, w.z)); float3 h = a + d*k, c; float z = -h.z; // the eye's ray is followed to the wall it would meet
+if (k == w.z) c = float3(1.5, 1.6, 1.7);
+else if (k == w.x) c = float3(.035, .040, .050) + Color.rgb*1.6*(smoothstep(.05, .02, abs(h.y - 1.15)) + smoothstep(.05, .02, abs(h.y - 2.55)));
+else if (h.y < 1.) c = .020 + float3(.5, .55, .6)*exp(-abs(h.x)*1.6)*.12*z/4.;
+else c = .02 + float3(1.7, 1.8, 1.9)*step(.72, frac(z*.42 + .3))*smoothstep(.55, .45, abs(h.x));
+return lerp(c, lerp(float3(.42, .47, .54), Color.rgb*.6, .25), (1. - exp(-k*.13))*(.75 + .25*sin(h.x*1.7 + h.y*2.1 + Time*.6)))*Nits;
+"""
+
+
 def plain(name, model="MSM_DEFAULT_LIT", rough=.5, **more):
     """A picture times a colour, with a roughness and a metal value."""
     k = Look(name, model=model, two_sided=True, **more)
@@ -306,3 +400,14 @@ def build(necks):
     c = k.code(FAN_SKIN, 3, [("Alpha", 1)], Where=k.across(v, "Where"), Lit=k.across(v, "Lit"), Shirt=k.across(k.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=5)),
                Body=k.picture("Body", "T_Crowd_Body"), Shirts=k.picture("Shirts", "T_Crowd_Mask"), Face=k.picture("Head", "T_Crowd_Head"))
     k.to("MP_EMISSIVE_COLOR", c, "return").to("MP_OPACITY_MASK", c, "Alpha").to("MP_WORLD_POSITION_OFFSET", v, "return").done()
+
+    k = Look("M_City", blend="BLEND_MASKED", model="MSM_UNLIT", two_sided=True, opacity_mask_clip_value=.04)
+    at, clock, part = k.world(), k.node(unreal.MaterialExpressionTime), k.number("Part", 0)
+    size = k.code("float3 w = abs(DDX(P)) + abs(DDY(P)); return float2(max(w.x, w.y), w.z)*.01;", 2, P=at)
+    c = k.code(CITY, 3, [("Alpha", 1)], P=at, Eye=k.node(unreal.MaterialExpressionCameraPositionWS), N=k.node(unreal.MaterialExpressionVertexNormalWS), U=k.uv(), V=k.uv(1), PX=size, Tint=k.node(unreal.MaterialExpressionVertexColor), Time=clock,
+               Part=part, A=k.vector("A", (.02, .04, .10, 0)), B=k.vector("B", (.5, .3, .05, 0)), Map=k.picture("Map", "T_Zero"), Nits=k.number("Nits", 420))
+    k.to("MP_EMISSIVE_COLOR", c, "return").to("MP_OPACITY_MASK", c, "Alpha").to("MP_WORLD_POSITION_OFFSET", k.code(WALK, 3, Way=k.uv(1), Own=k.uv(2), Time=clock, Part=part)).done()
+
+    k = Look("M_Passage", model="MSM_UNLIT", two_sided=True)
+    c = k.code(PASSAGE, 3, P=k.world(), Eye=k.node(unreal.MaterialExpressionCameraPositionWS), Time=k.node(unreal.MaterialExpressionTime), Door=k.vector("Door", (-1550, -1282, 0, 0)), Color=k.vector("Color", (1, 1, 1, 1)), Nits=k.number("Nits", 420))
+    k.to("MP_EMISSIVE_COLOR", c).done()

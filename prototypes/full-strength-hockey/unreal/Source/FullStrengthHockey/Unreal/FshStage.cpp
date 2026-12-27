@@ -40,6 +40,8 @@ namespace
 	const TCHAR* const Home = TEXT("/Game/FullStrength/");
 	/** White ice under the lamps is about this bright, in nits; it is what "white" means in this building. */
 	constexpr float kWhite = 420.f;
+	/** The town of the opening stands this high over the rink, clear of its mist; M_City knows the number too. */
+	constexpr double kTown = 300000.0;
 	constexpr int32 kLevels = 4;
 	const char* const kLevelNames[kLevels] = { "Low", "Medium", "High", "Ultra" };
 	const int32 kShadows[kLevels] = { 2, 4, 8, 18 };     // how many of the 18 banks of lamps throw shadows
@@ -85,6 +87,10 @@ struct AFshStage::FParts
 	UProceduralMeshComponent* Paper = nullptr;              // the studio's backdrop
 	bool bPlain = false;
 	int32 Painted = 0, Geared = 0;
+	UProceduralMeshComponent *Town = nullptr, *Door = nullptr; // only while the opening runs: the town, and the gate the players come out of
+	UPointLightComponent* DoorLight = nullptr;
+	TArray<UObject*> Outside;                           // their materials and pictures
+	int32 Built = 0;                                    // which opening they belong to
 	FTeam Teams[2];
 	UTexture2D *BannerArt[fsh::kBanners] = {}, *Atlas = nullptr, *Marks = nullptr, *Board = nullptr, *Ribbon = nullptr, *Ice = nullptr;
 	UTexture2D *NumberMap[2] = {}, *HatMap = nullptr, *Decks = nullptr;
@@ -452,6 +458,8 @@ struct AFshStage::FParts
 		if (Game.fitting.on) { Fit(); return; }
 		for (auto& [Key, P] : People) Leave(P);
 		People.Reset();
+		Clear();
+		if (Game.city && Game.gate) Raise();
 		const fsh::Club& Host = fsh::clubOf(Match(), 0);
 		const std::string Name = Game.hall.name;
 		Jobs.Add([this, &Host, Name]
@@ -479,6 +487,77 @@ struct AFshStage::FParts
 		for (const auto& P : Match().officials) Jobs.Add([this, Q = P.get()] { AddPerson(*Q, fsh::FigureKind::Official); });
 		Jobs.Add([this] { Bring(); });
 		JobsAtStart = Jobs.Num();
+	}
+	/** The opening's town and its gate, one piece at a time. */
+	void Raise()
+	{
+		if (!Town)
+		{
+			Town = Shape(nullptr, false);
+			Town->SetWorldLocation(FVector(0, 0, kTown));
+			Door = Shape(nullptr, false);
+			DoorLight = Part<UPointLightComponent>();
+			DoorLight->SetWorldLocation(FVector(fsh::Gate::kX, fsh::Gate::kZ + 1.6, 2.6) * 100.0);
+			DoorLight->SetIntensityUnits(ELightUnits::Candelas);
+			DoorLight->SetAttenuationRadius(1100.f);
+			DoorLight->SetSourceRadius(80.f);
+			DoorLight->SetCastShadows(false);
+			DoorLight->SetVolumetricScatteringIntensity(2.f);
+			DoorLight->RegisterComponent();
+			Town->SetVisibility(false);
+			Door->SetVisibility(false);
+			DoorLight->SetVisibility(false);
+		}
+		const auto Mine = [this](UMaterialInstanceDynamic* M) { Outside.Add(M); return M; };
+		for (int32 I = 0; I < static_cast<int32>(Game.city->pieces.size()); I++) Jobs.Add([this, I, Mine]
+		{
+			if (!Game.city) return;
+			const fsh::CityPiece& C = Game.city->pieces[static_cast<size_t>(I)];
+			UMaterialInstanceDynamic* M = Mine(Skin(TEXT("M_City")));
+			M->SetScalarParameterValue(TEXT("Part"), static_cast<float>(C.part));
+			M->SetVectorParameterValue(TEXT("A"), Tint(Game.city->dark));
+			M->SetVectorParameterValue(TEXT("B"), Tint(Game.city->bright));
+			M->SetScalarParameterValue(TEXT("Nits"), kWhite * 0.84f);
+			if (!C.map.empty())
+			{
+				UTexture2D* Map = Keep(MakeTexture(C.map, true, true, C.part == fsh::CityPart::Ribbon));
+				Outside.Add(Map);
+				M->SetTextureParameterValue(TEXT("Map"), Map);
+			}
+			Put(*Town, I, C.shape, M);
+		});
+		Jobs.Add([this, Mine]
+		{
+			if (!Game.gate) return;
+			const fsh::Gate& G = *Game.gate;
+			const auto Lit = [this, &Mine](const TCHAR* Name, const FLinearColor& Color, float Nits)
+			{
+				UMaterialInstanceDynamic* M = Mine(Skin(Name));
+				M->SetVectorParameterValue(TEXT("Color"), Color);
+				M->SetScalarParameterValue(TEXT("Nits"), Nits);
+				return M;
+			};
+			Put(*Door, 0, G.frame, Mine(Plain(0x0b0c10, 0.55f, 0.4f)));
+			Put(*Door, 1, G.lamps, Lit(TEXT("M_Glow"), Tint(G.colour), kWhite * 3.2f));
+			Put(*Door, 2, G.cloth, Mine(Plain(0x050607, 1.f)));
+			Put(*Door, 3, G.passage, Lit(TEXT("M_Passage"), Tint(G.colour), kWhite * 0.62f));
+			UMaterialInstanceDynamic* Sign = Lit(TEXT("M_Glow"), FLinearColor::White, kWhite * 0.8f);
+			UTexture2D* Name = Keep(MakeTexture(G.name, true, true));
+			Outside.Add(Name);
+			Sign->SetTextureParameterValue(TEXT("Map"), Name);
+			Put(*Door, 4, G.sign, Sign);
+			DoorLight->SetLightColor(Tint(G.colour));
+		});
+		Jobs.Add([this] { Built = Game.outside; });
+	}
+	/** The opening is over: give its memory back. */
+	void Clear()
+	{
+		if (Town) { Town->ClearAllMeshSections(); Town->EmptyOverrideMaterials(); Town->SetVisibility(false); }
+		if (Door) { Door->ClearAllMeshSections(); Door->EmptyOverrideMaterials(); Door->SetVisibility(false); DoorLight->SetVisibility(false); }
+		for (UObject* O : Outside) Stage.Kept.Remove(O);
+		Outside.Reset();
+		Built = Game.outside;
 	}
 	/** The pictures a whole club shares. */
 	void DressTeam(int32 T)
@@ -681,7 +760,7 @@ struct AFshStage::FParts
 
 	void See(const fsh::Picture& P, double Aspect)
 	{
-		const FVector At = Place(P.cam.p), Look = Place(P.cam.at), Forward = (Look - At).GetSafeNormal();
+		const FVector Up(0, 0, P.city ? kTown : 0), At = Place(P.cam.p) + Up, Look = Place(P.cam.at) + Up, Forward = (Look - At).GetSafeNormal();
 		Stage.bCut = FVector::Dist(At, WasAt) > 150.0 || (Forward | WasWay) < 0.9;
 		WasAt = At;
 		WasWay = Forward;
@@ -716,11 +795,7 @@ struct AFshStage::FParts
 			if (Q->Stick)
 			{
 				Q->Stick->SetVisibility(F.hasStick);
-				if (F.hasStick)
-				{
-					const fsh::Vec3 Feet{ F.x, 0, F.z };
-					Q->Stick->SetWorldTransform(FTransform(Turn(F.stick.f), Place(Feet + (F.stick.o - Feet) * F.size), FVector(F.size)));
-				}
+				if (F.hasStick) Q->Stick->SetWorldTransform(FTransform(Turn(F.stick.f), Place(F.stick.o))); // his size is in the place already; every stick is as long
 			}
 		}
 		for (auto& [Key, Q] : People) if (!Q.bSeen) Q.Show(false);
@@ -751,6 +826,15 @@ struct AFshStage::FParts
 		}
 		Put(*FlatShape, 0, P.flat, Flat);
 		Put(*AirShape, 0, P.air, Air);
+		AirShape->SetWorldLocation(FVector(0, 0, P.city ? kTown : 0));
+		if (Town)
+		{
+			if (Built != Game.outside) Clear();
+			Town->SetVisibility(P.city);
+			Door->SetVisibility(P.gate > 0);
+			DoorLight->SetVisibility(P.gate > 0);
+			DoorLight->SetIntensity(static_cast<float>(900 * P.gate));
+		}
 
 		const float Party01 = Game.hall.show > 0 ? static_cast<float>((0.5 + 0.5 * FMath::Sin(Clock * 14)) * FMath::Min(1.0, Game.hall.show)) : 0.f;
 		for (int32 I = 0; I < 4; I++) Party[I]->SetIntensity(Party01 * 900000.f);

@@ -2,6 +2,7 @@
 // Question: Is a match more fun when what a player can do depends on where their head is looking?
 // Date: 2026-12-27
 #include "FshShow.h"
+#include "FshOpening.h"
 #include "FshStudio.h"
 #include <algorithm>
 
@@ -31,7 +32,7 @@ bool Show::start() {
 
 // ---- one match -----------------------------------------------------------------------------------------------------
 void Show::begin(const std::string& k, bool demo) {
-  stagePlay.reset(); fitting = Fitting(); kind = k; const bool two = k == "two"; const Settings& V = settings; MatchOptions o; o.clubs[0] = V.num("home"); o.clubs[1] = V.num("away");
+  if (scene == "opening" && stagePlay) stagePlay->close(); stagePlay.reset(); fitting = Fitting(); kind = k; const bool two = k == "two"; const Settings& V = settings; MatchOptions o; o.clubs[0] = V.num("home"); o.clubs[1] = V.num("away");
   if (!demo && k != "watch") { if (two) o.users = { 0, 1 }; else { o.users = { V.num("side") }; o.goalies[V.num("side")] = V.num("goalie"); } }
   wardrobe.dress(); tune.difficulty = V.num("level"); o.minutes = demo ? 5 : V.real("minutes"); o.playoff = V.on("playoff"); o.seed = seedAt; o.shootoutOnly = k == "shootout"; o.injuries = V.on("injuries");
   W = std::make_unique<Match>(o); film = Film(); replay.reset(); wipe.reset(); big.reset(); over = 0; talk = Talk(); talk.r = Random(seedAt * 3 + 1); wasCut = -1; wasPeriod = 1; wasClose = -1; hud.clear();
@@ -42,8 +43,8 @@ void Show::begin(const std::string& k, bool demo) {
 void Show::lineUp(const MatchOptions& o) { W = std::make_unique<Match>(o); film = Film(); film.shoot(*W, kStep); replay.reset(); wipe.reset(); big.reset(); spray.clear(); staged++; }
 void Show::go(const std::string& name) { scene = name; if (name == "studio") { ui.open("studio"); stagePlay = std::make_unique<Studio>(*this); picture.fade = 1; return; } if (name == "title") { info = ScreenInfo(); ui.open("title"); } else if (name == "play") ui.open(""); cams.cut = true; }
 /** The evening starts outside: the city, the walk-out, the warm-up. Any key goes on to the face-off. */
-void Show::evening(const std::string& k) { begin(k); start(k, true); }
-void Show::dropPuck() { stagePlay.reset(); picture.fade = 1; go("play"); if (kind != "watch") sound.organ(static_cast<int>(seedAt) % 4); }
+void Show::evening(const std::string& k) { begin(k); scene = "opening"; back.clear(); ui.open(""); stagePlay = std::make_unique<Opening>(*this, seedAt); picture.fade = 1; }
+void Show::dropPuck() { if (stagePlay) stagePlay->close(); stagePlay.reset(); picture.fade = 1; go("play"); if (kind != "watch") sound.organ(static_cast<int>(seedAt) % 4); }
 void Show::start(const std::string& k, bool begun) { if (!begun) begin(k); go("play"); if (k != "watch") sound.organ(static_cast<int>(seedAt) % 4); }
 void Show::openPage(const std::string& name, const std::string& title, const std::string& next) { back.push_back({ ui.page, scene }); info.kind = kind; info.title = title; info.next = next; info.engine = level; ui.open(name); }
 void Show::leave() { // one screen back

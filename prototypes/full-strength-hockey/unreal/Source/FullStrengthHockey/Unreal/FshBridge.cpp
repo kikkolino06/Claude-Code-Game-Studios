@@ -123,7 +123,8 @@ void FshBridge::Put(UProceduralMeshComponent& Component, int32 Section, const fs
 	if (Solid.i.empty()) { Component.ClearMeshSection(Section); return; }
 	const int32 N = static_cast<int32>(Solid.p.size());
 	TArray<FVector> At, Normals;
-	TArray<FVector2D> Uv;
+	TArray<FVector2D> Uv, More[2];
+	const TArray<FVector2D> None;
 	TArray<FColor> Colours;
 	TArray<int32> Triangles;
 	At.Reserve(N); Normals.Reserve(N); Uv.Reserve(N); Colours.Reserve(N);
@@ -134,7 +135,8 @@ void FshBridge::Put(UProceduralMeshComponent& Component, int32 Section, const fs
 		Uv.Add(FVector2D(P.u, P.v));
 		Colours.Add(FColor(P.r, P.g, P.b, P.a));
 	}
+	for (const std::array<float, 4>& M : Solid.more) { More[0].Add(FVector2D(M[0], M[1])); More[1].Add(FVector2D(M[2], M[3])); }
 	Triangles.Append(Solid.i.data(), static_cast<int32>(Solid.i.size()));
-	Component.CreateMeshSection(Section, At, Triangles, Normals, Uv, Colours, TArray<FProcMeshTangent>(), false);
+	Component.CreateMeshSection(Section, At, Triangles, Normals, Uv, More[0], More[1], None, Colours, TArray<FProcMeshTangent>(), false);
 	if (Component.GetMaterial(Section) != Material) Component.SetMaterial(Section, Material);
 }

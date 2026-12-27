@@ -18,7 +18,8 @@ namespace fsh {
 struct Point { float x, y, z, nx, ny, nz, u, v; uint8_t r, g, b, a; };
 struct Solid {
   std::vector<Point> p; std::vector<int> i;
-  void clear() { p.clear(); i.clear(); }
+  std::vector<std::array<float, 4>> more; // four numbers beside each point, for surfaces that ask for them; or none at all
+  void clear() { p.clear(); i.clear(); more.clear(); }
   int add(const Vec3& at, const Vec3& n, double u, double v, uint32_t rgb = 0xffffff, double a = 1);
   void tri(int a, int b, int c) { i.push_back(a); i.push_back(b); i.push_back(c); }
   void quad(int a, int b, int c, int d) { tri(a, b, c); tri(a, c, d); }

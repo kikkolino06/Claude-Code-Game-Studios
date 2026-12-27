@@ -5,6 +5,7 @@
 // The evening from the title to the last horn: menus, the match, what the building and the players'
 // mouths do about it, replays, and the picture. Each frame it says what to show; the engine shows it.
 #include "FshCameras.h"
+#include "FshCity.h"
 #include "FshInput.h"
 #include "FshRinkside.h"
 #include "FshScreens.h"
@@ -79,6 +80,7 @@ public:
   Picture picture; Draw draw; Hall hall; Marks marks; Mixer mixer; Sound sound; GoalNet goals[2] = { GoalNet(-1), GoalNet(1) };
   Settings settings; Fitting fitting; std::string scene = "title";
   int staged = 0;                       // goes up when a new match has to be dressed
+  std::unique_ptr<City> city; std::unique_ptr<Gate> gate; int outside = 0; // only while the opening runs; outside goes up when they change
   bool wantsFull = false, wantsOut = false; // set by a button; the engine clears them
   std::string level = "High";           // how fine the picture is, for the settings page
   Match* match() const { return W.get(); }
