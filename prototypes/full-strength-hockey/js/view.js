@@ -3,17 +3,18 @@
 // Date: 2026-12-27
 'use strict';
 // The picture: renderer, quality levels, the order of the passes (shadows and mirror picture,
-// skate marks, the scene, then occlusion, focus, bloom and the grade) and what is drawn each frame.
+// skate marks, the scene, then occlusion, reflections kept, air, focus, lens, bloom and the grade) and what is drawn each frame.
 (function (F) {
   const T3 = globalThis.THREE, FX = globalThis.FX, { M, tune } = F, L = F.Look, K = F.RINK;
 
-  /** What each level draws. px: pixels per screen pixel, at most; crowd: share of the upper seats filled. */
+  /** What each level draws. px: pixels per screen pixel, at most; crowd: share of the upper seats filled;
+      ssr: steps a reflected ray takes; air: steps through the mist, and how small its picture is. */
   F.QUALITY = {
     cheap: { px: 0.5, msaa: 0, mirror: 0, shadow: 0, tex: 512, ao: 0, bloom: 0, crowd: 0.2, marks: 1024, detail: 0.5, aniso: 1, dof: 0, post: 0 },
     low: { px: 0.8, msaa: 0, mirror: 0, shadow: 1024, tex: 512, ao: 0, bloom: 0, crowd: 0.35, marks: 2048, detail: 0.7, aniso: 2, dof: 0, post: 0 },
-    medium: { px: 1, msaa: 0, mirror: 0.33, shadow: 2048, tex: 1024, ao: 0, bloom: 1, crowd: 0.7, marks: 2048, detail: 0.85, aniso: 4, dof: 0, post: 1 },
-    high: { px: 1.25, msaa: 4, mirror: 0.5, shadow: 4096, tex: 1024, ao: 1, bloom: 1, crowd: 1, marks: 4096, detail: 1, aniso: 8, dof: 1, post: 1 },
-    ultra: { px: 2, msaa: 4, mirror: 0.75, shadow: 4096, tex: 2048, ao: 2, bloom: 1, crowd: 1, marks: 4096, detail: 1.4, aniso: 16, dof: 1, post: 1 },
+    medium: { px: 1, msaa: 0, mirror: 0.33, shadow: 2048, tex: 1024, ao: 0, bloom: 1, crowd: 0.7, marks: 2048, detail: 0.85, aniso: 4, dof: 0, post: 1, ssr: 0, air: [9, 4] },
+    high: { px: 1.25, msaa: 4, mirror: 0.5, shadow: 4096, tex: 1024, ao: 1, bloom: 1, crowd: 1, marks: 4096, detail: 1, aniso: 8, dof: 1, post: 1, ssr: 14, air: [14, 3] },
+    ultra: { px: 2, msaa: 4, mirror: 0.75, shadow: 4096, tex: 2048, ao: 2, bloom: 1, crowd: 1, marks: 4096, detail: 1.4, aniso: 16, dof: 1, post: 1, ssr: 24, air: [22, 2] },
   };
 
   // The grade: AgX for soft highlights, then contrast and colour back in, the way a broadcast looks.
@@ -32,13 +33,22 @@
   let Finish = null;
   if (FX) Finish = class extends FX.Effect {
     constructor() {
-      super('Finish', GRADE + `
-        uniform float uExp, uVig, uFade, uSeed; uniform vec3 uTint;
+      super('Finish', GRADE + F.LENS_GLSL + `
+        uniform float uExp, uVig, uFade, uSeed, uLens, uBars, uAir; uniform vec3 uTint; uniform sampler2D tAir, tStreak; uniform vec2 uAirN;
+        void mainUv(inout vec2 uv){ uv = bent(uv, uLens); }
+        // the air was walked through on a small picture: take the neighbours that lie as deep as this point
+        vec4 airAt(vec2 uv, float z){ vec2 p = uv*uAirN - .5, f = fract(p); p = floor(p); vec4 s = vec4(0.); float q = 0.;
+          for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) { vec2 a = (p + vec2(float(x), float(y)) + .5)/uAirN; float w = (x == 0 ? 1.-f.x : f.x)*(y == 0 ? 1.-f.y : f.y); w = w*exp(-min(30., abs(getViewZ(readDepth(a)) - z)/(.4 - .05*z)*3.)) + 1e-5; s += texture2D(tAir, a)*w; q += w; }
+          return s/q; }
         float hh(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-        void mainImage(const in vec4 i, const in vec2 uv, out vec4 o){
-          vec2 q = uv-.5; float v = 1.-uVig*smoothstep(.18, .95, dot(q, q)*2.2); vec3 c = fshGrade(i.rgb*uExp*v*uTint);
-          c += (hh(gl_FragCoord.xy + uSeed) - .5)*.030*pow(c + 1e-5, vec3(.62))*(1.-.6*c); o = vec4(max(c*(1.-uFade), 0.), 1.);
-        }`, { blendFunction: FX.BlendFunction.SRC, uniforms: new Map([['uExp', new T3.Uniform(1)], ['uVig', new T3.Uniform(0.5)], ['uFade', new T3.Uniform(0)], ['uSeed', new T3.Uniform(0)], ['uTint', new T3.Uniform(new T3.Vector3(1, 1, 1))]]) });
+        void mainImage(const in vec4 i, const in vec2 uv, const in float depth, out vec4 o){
+          vec3 c = i.rgb; vec2 q = vUv-.5;
+          if (uLens > 0.) { float s = uLens*q.x*(.25 + abs(q.x)*2.)*.0022; vec4 a = texture2D(inputBuffer, uv + vec2(s, 0.)), b = texture2D(inputBuffer, uv - vec2(s, 0.)), n = texture2D(inputBuffer, uv); c.r += a.r - n.r; c.b += b.b - n.b; } // red and blue part, sideways
+          if (uAir > 0.) { vec4 a = airAt(uv, getViewZ(depth)); c = c*mix(1., a.a, uAir) + a.rgb*uAir; }
+          if (uLens > 0.) c += texture2D(tStreak, uv).rgb*vec3(.16, .42, 1.)*uLens*uLens*.42;
+          float r2 = mix(dot(q, q), q.x*q.x*1.25 + q.y*q.y*.55, uLens), v = 1.-uVig*smoothstep(.18, .95, r2*2.2); c = fshGrade(max(c, 0.)*uExp*v*uTint);
+          c += (hh(gl_FragCoord.xy + uSeed) - .5)*.030*pow(c + 1e-5, vec3(.62))*(1.-.6*c); c *= 1.-smoothstep(-.0008, .0008, abs(q.y) - uBars); o = vec4(max(c*(1.-uFade), 0.), 1.);
+        }`, { blendFunction: FX.BlendFunction.SRC, attributes: FX.EffectAttribute.DEPTH, uniforms: new Map([['uLens', new T3.Uniform(0)], ['uBars', new T3.Uniform(1)], ['uAir', new T3.Uniform(0)], ['tAir', new T3.Uniform(null)], ['tStreak', new T3.Uniform(null)], ['uAirN', new T3.Uniform(new T3.Vector2(1, 1))], ['uExp', new T3.Uniform(1)], ['uVig', new T3.Uniform(0.5)], ['uFade', new T3.Uniform(0)], ['uSeed', new T3.Uniform(0)], ['uTint', new T3.Uniform(new T3.Vector3(1, 1, 1))]]) });
     }
   };
 
@@ -51,7 +61,8 @@
       this.scene.environment = L.env = L.environment(r); this.scene.environmentIntensity = 0.62;
       this.camera = new T3.PerspectiveCamera(30, 1, 0.12, 160); this.camera.layers.enable(F.LAYER.MAIN);
       this.shade = new T3.PerspectiveCamera(1, 1, 0.1, 0.2); this.shade.position.y = -400; this.shade.layers.set(0); this.shade.layers.enable(F.LAYER.LIGHT); this.shade.updateMatrixWorld(); this.tiny = new T3.WebGLRenderTarget(4, 4);
-      this.ice = new F.Ice(r, this.scene, q); this.arena = new F.Arena(r, this.scene, q); this.people = new F.People(this.scene, q); this.people.r = r; this.spray = new F.Spray(this.scene, q);
+      this.lens = 0; this.wide = false; this.reflect = q.ssr && FX ? new F.Reflect(q.ssr) : null; this.ice = new F.Ice(r, this.scene, q, this.reflect); this.arena = new F.Arena(r, this.scene, q); this.people = new F.People(this.scene, q); this.people.r = r; this.spray = new F.Spray(this.scene, q);
+      if (this.reflect) for (const [m, far, fat] of this.arena.shiny) this.reflect.shine(m, far, fat);
       this.puck = this.makePuck(); this.exposure = tune.exposure;
       // a material that wants more or less of the building than the rest carries the building's picture itself
       this.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m.isMeshStandardMaterial && m.envMapIntensity !== 1) { m.envMap = L.env; m.envMapIntensity *= this.scene.environmentIntensity; } }); this.fade = 0; this.focus = 0; this.blurOn = false; this.size(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
@@ -75,7 +86,9 @@
       const c = (this.fx = new FX.EffectComposer(this.r, { frameBufferType: T3.HalfFloatType, multisampling: q.msaa, depthBuffer: true, stencilBuffer: false }));
       c.addPass(new FX.RenderPass(this.scene, this.camera));
       if (q.ao) { const a = (this.ao = new FX.N8AOPostPass(this.scene, this.camera, W, H)), g = a.configuration; g.aoRadius = 0.55; g.distanceFalloff = 0.6; g.intensity = 2.6; g.color = new T3.Color('#0a1018'); g.halfRes = q.ao < 2; g.gammaCorrection = false; a.setQualityMode(q.ao < 2 ? 'Performance' : 'Medium'); c.addPass(a); }
+      if (this.reflect) c.addPass(this.reflect.pass(this.camera)); if (q.air) { c.addPass((this.air = new F.Air(this.camera, ...q.air))); this.scene.fog.density = 0.0022; }
       if (q.dof) { this.dof = new FX.DepthOfFieldEffect(this.camera, { focusDistance: 5, focusRange: 6, bokehScale: 2.4, resolutionScale: 0.5 }); this.dofPass = new FX.EffectPass(this.camera, this.dof); this.dofPass.enabled = false; c.addPass(this.dofPass); }
+      c.addPass((this.streaks = new F.Streaks()));
       this.finish = new Finish(); const list = []; if (q.bloom) list.push((this.bloom = new FX.BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.55, luminanceSmoothing: 0.6, intensity: 0.42, radius: 0.66 })));
       c.addPass(new FX.EffectPass(this.camera, ...list, this.finish)); if (!q.msaa) c.addPass(new FX.EffectPass(this.camera, new FX.SMAAEffect({ preset: FX.SMAAPreset.MEDIUM })));
       c.setSize(this.w, this.h, false);
@@ -100,10 +113,13 @@
       // shadows and the mirror picture see the light models of the people
       if (this.q.shadow) r.shadowMap.needsUpdate = true;
       const tone = r.toneMapping; r.toneMapping = T3.NoToneMapping;
-      if (ice.on) { ice.mirror.aim(camera); r.setRenderTarget(ice.mirror.rt); r.clear(); r.render(scene, ice.mirror.cam); } else if (this.q.shadow) { r.setRenderTarget(this.tiny); r.render(scene, this.shade); } r.setRenderTarget(null);
+      if (this.reflect) this.reflect.on(false); if (ice.on) { ice.mirror.aim(camera); r.setRenderTarget(ice.mirror.rt); r.clear(); r.render(scene, ice.mirror.cam); } else if (this.q.shadow) { r.setRenderTarget(this.tiny); r.render(scene, this.shade); } r.setRenderTarget(null);
       if (this.fx) {
         const f = this.finish.uniforms; f.get('uExp').value = this.exposure; f.get('uFade').value = this.fade; f.get('uSeed').value = (arena.t * 60) % 997; const on = this.dof && o.focus > 0; if (this.dofPass) this.dofPass.enabled = !!on;
-        if (on) { const m = this.dof.cocMaterial; m.focusDistance = o.focus; m.focusRange = Math.max(2.2, o.focus * 1.15); }
+        if (on) { const m = this.dof.cocMaterial; m.focusDistance = o.focus; m.focusRange = Math.max(2.2, o.focus * 1.15); F.oval(this.dof, this.lens); }
+        this.streaks.on = this.lens > 0.01; f.get('uLens').value = this.lens; f.get('tStreak').value = this.streaks.texture; f.get('uBars').value = this.wide ? Math.min(0.501, this.w / this.h / 2.39 / 2) : 0.501;
+        if (this.air) { const x = this.air.rt, g2 = this.air.walk.uniforms; f.get('uAir').value = tune.haze; f.get('tAir').value = x.texture; f.get('uAirN').value.set(x.width, x.height); g2.uTime.value = arena.t; g2.uMist.value = 1; g2.uGoal.value.copy(ice.u.uGoal.value); g2.uShow.value.copy(arena.cu.uShow.value); this.air.enabled = tune.haze > 0; }
+        if (this.reflect) this.reflect.on(tune.reflections > 0);
         this.fx.render(dt);
       } else { r.toneMapping = tone; r.toneMappingExposure = this.exposure * (1 - this.fade); r.render(scene, camera); }
       r.toneMapping = tone; this.calls = r.info.render.calls; this.tris = r.info.render.triangles;
@@ -118,9 +134,9 @@
       }
     }
     /** Where a point of the rink is on the page, or null when behind the camera. */
-    toScreen(x, y, z) { const v = new T3.Vector3(x, y, z).project(this.camera); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * this.w, (0.5 - v.y * 0.5) * this.h]; }
+    toScreen(x, y, z) { const v = new T3.Vector3(x, y, z).project(this.camera), q = F.unbend ? F.unbend(v.x / 2, v.y / 2, this.lens) : [v.x / 2, v.y / 2]; return v.z > 1 ? null : [(q[0] + 0.5) * this.w, (0.5 - q[1]) * this.h]; }
     /** The ray under a point of the page. */
-    ray(px, py) { const v = new T3.Vector3(px / this.w * 2 - 1, 1 - py / this.h * 2, 0.5).unproject(this.camera), o = this.camera.position; v.sub(o).normalize(); return { o: [o.x, o.y, o.z], d: [v.x, v.y, v.z] }; }
+    ray(px, py) { const q = [px / this.w - 0.5, 0.5 - py / this.h], n = F.bend ? F.bend(q[0], q[1], this.lens) : q, v = new T3.Vector3(n[0] * 2, n[1] * 2, 0.5).unproject(this.camera), o = this.camera.position; v.sub(o).normalize(); return { o: [o.x, o.y, o.z], d: [v.x, v.y, v.z] }; }
     dispose() { this.r.dispose(); }
   };
 })(globalThis.FSH);

@@ -95,7 +95,7 @@
     }`;
 
   F.Ice = class {
-    constructor(renderer, scene, q) {
+    constructor(renderer, scene, q, reflect) {
       this.marks = new Marks(renderer, q.marks); this.mirror = new Mirror(q.mirror || 0.25); this.on = q.mirror > 0;
       const s = new T3.Shape(), l = K.L + 0.05, w = K.W + 0.05, r = K.R; s.moveTo(-l + r, -w); s.lineTo(l - r, -w); s.absarc(l - r, -w + r, r, -Math.PI / 2, 0); s.lineTo(l, w - r); s.absarc(l - r, w - r, r, 0, Math.PI / 2); s.lineTo(-l + r, w); s.absarc(-l + r, w - r, r, Math.PI / 2, Math.PI); s.lineTo(-l, -w + r); s.absarc(-l + r, -w + r, r, Math.PI, Math.PI * 1.5);
       const g = new T3.ShapeGeometry(s, 24); g.rotateX(-Math.PI / 2);
@@ -107,9 +107,9 @@
       this.u = { tMarks: { value: this.marks.rt.texture }, tMirror: { value: this.mirror.rt.texture }, tGrain: { value: grain }, tArt: { value: null }, uMirror: { value: this.mirror.mat }, uAmb: { value: new T3.Color(0.67, 0.69, 0.71) }, uFlash: { value: new T3.Color(0, 0, 0) }, uGloss: { value: this.on ? 1 : 0 }, uTime: { value: 0 }, uCuts: { value: 1 }, uGoal: { value: new T3.Vector4() }, uArt: { value: Array.from({ length: 7 }, () => new T3.Vector4(99, 0, 1, 1)) }, uCell: { value: Array.from({ length: 7 }, () => new T3.Vector4()) } };
       const m = (this.mat = new T3.MeshLambertMaterial({ color: '#fff' }));
       m.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, this.u);
+        Object.assign(sh.uniforms, this.u); if (reflect) Object.assign(sh.uniforms, reflect.u);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SHAPES).replace('#include <map_fragment>', `
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SHAPES + (reflect ? reflect.glsl : '')).replace('#include <map_fragment>', `
           vec3 view = normalize(cameraPosition - vW); vec2 deep = vW.xz - view.xz/max(view.y,.12)*.016;             // the paint lies under the surface
           vec2 fw = fwidth(vW.xz); float px = max(.0012, max(fw.x, fw.y)*.62);
           vec2 tw = vec2(textureSize(tMarks, 0)); vec2 mu = vec2((vW.x+${EX.toFixed(1)})/${(EX * 2).toFixed(1)}, (${EZ.toFixed(1)}-vW.z)/${(EZ * 2).toFixed(1)}); vec2 mk = texture2D(tMarks, mu, -.6).rg; mk *= 1. + vec2(1.5, .4)*smoothstep(.008, .026, px); /* thin lines would drown in the distance */ vec2 gr = texture2D(tGrain, vW.xz/2.7).rg, g2 = texture2D(tGrain, vW.zx/9.1+.37).rg;
@@ -130,7 +130,9 @@
               vec2 wob = (vec2(gr.r, g2.r)-.12)*.012*near + (vec2(gr.g, g2.g)-.03)*.10*min(1., 3./dist);
               float blur = 1.1 + 2.2*(snow+cut*.5) + 1.2*(1.-near); vec3 r = vec3(0.); float tq = 0.;
               for (int i = 0; i < 6; i++) { float o = float(i)/5., wt = 1.-.75*o; r += min(textureLod(tMirror, suv + wob + vec2(0., (o-.25)*.030*(1.+blur*.3)), blur+o*1.6).rgb, vec3(6.))*wt; tq += wt; }
-              r /= tq; float k = min(1., fr*1.9 + .035)*(1.-.75*snow)*(1.-.30*cut);
+              r /= tq;
+              ${reflect ? 'vec4 seen = seenBy(vW + vec3(0., .008, 0.), reflect(-view, normalize(vec3(wob.x*1.6, 1., wob.y*1.6))), 9., .28, .7 + 1.6*(snow + cut*.5)); r = mix(r, seen.rgb, seen.a*.92);' : ''}
+              float k = min(1., fr*1.9 + .035)*(1.-.75*snow)*(1.-.30*cut);
               outgoingLight = outgoingLight*(1.-k*.75) + r*k;
             }
           }`);

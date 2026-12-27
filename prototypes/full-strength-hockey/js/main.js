@@ -115,7 +115,7 @@
   const spots = () => Array.from({ length: Bf.n }, (_, i) => ({ key: Bf.key[i], x: Bf.data[i * F.A.N], z: Bf.data[i * F.A.N + 1] }));
   function draw(alpha, dt) {
     if (!view || !ready) return; const o = { halo: true, focus: 0, face: q => snd.lips(q) }; figs = new Map(); view.fade = Math.max(0, view.fade - dt * 3.2);
-    if (scene === 'studio') { F.studio.draw(dt); return; }
+    view.lens = 0; view.wide = false; if (scene === 'studio') { F.studio.draw(dt); return; }
     if (scene === 'figures') { figures(dt); return; }
     if (replay) { const s = replay.shots[Math.min(replay.k, replay.shots.length - 1)], n = Math.max(1, s.at), i = Math.floor(n); A = film.ago(i + 1); Bf = film.ago(i); Q = 1 - (n - i); if (Q >= 1) Q = 1; } else { A = film.last; Bf = film.now; Q = alpha; }
     const pk = Bf.puck, same = A.cut === Bf.cut, puck = [0, 1, 2].map(i => same ? M.lerp(A.puck[i], pk[i], Q) : pk[i]); puck.push(W.puck.vx, W.puck.vz); const u = W.users.find(q => q.p && !q.auto);
@@ -125,6 +125,7 @@
       if (close) { if (was.close !== close.key) cams.cut = true; cams.portrait(close, dt, { back: 3.3, drift: 0.05, men: spots() }); o.focus = cams.focus; o.halo = false; } else { if (was.close) { cams.cut = true; } const c = u && find(u.p.key); if (u && u.p) { const f = c || null; cams.play({ puck, who: f, dir: W.dir(u.team), attack: W.puck.owner ? W.puck.owner.team === u.team : W.ai.poss === u.team, pointer: input.pointer, wide: !!(W.shootLive || W.phase === 'one' || W.phase === 'shot'), dead: !W.live }, dt); } else cams.play({ puck, who: null, dir: W.users.length ? W.dir(W.users[0].team) : 1, attack: true, pointer: [0, 0], wide: !!(W.shootLive || W.phase === 'one' || W.phase === 'shot'), dead: !W.live }, dt); }
       was.close = close ? close.key : null; o.hide = close ? 0 : cams.hide;
     }
+    { const film = !!replay, near = scene === 'title' || o.focus > 0; view.lens = V.lens === 'off' ? 0 : film || near ? 1 : V.lens === 'always' ? tune.lens : 0; view.wide = film && V.lens !== 'off'; }
     cams.apply(dt); snd.near = { x: cams.at.x, z: cams.at.z }; snd.flip = Math.sign(-Math.cos(Math.atan2(cams.at.x - cams.p.x, cams.at.z - cams.p.z))) || 1;
     guides.update(W, find, W.users.map((q, i) => ringColor(q, i)), dt, scene === 'play' && !replay && V.guides && !was.close && W.phase !== 'goal' && W.phase !== 'final', cams.hide);
     view.draw(A, Bf, Q, dt, o); if (hud.root.classList.contains('on')) hud.update(W, dt, { play: scene === 'play' && !replay && !was.close });
