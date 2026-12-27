@@ -67,12 +67,12 @@ window.CONFIG = {
   threatRange: { value: 9, min: 2, max: 20, step: 0.5 },            // how far away a hit is marked, metres
 
   // ---- goalies
-  goalieReact: { value: 0.17, min: 0.05, max: 0.4, step: 0.01 },    // seconds to read a shot he can see
+  goalieReact: { value: 0.15, min: 0.05, max: 0.4, step: 0.01 },    // seconds to read a shot he can see
   goalieScreen: { value: 0.16, min: 0, max: 0.5, step: 0.01 },      // seconds more behind a full screen
-  goalieDrop: { value: 0.27, min: 0.1, max: 0.6, step: 0.01 },      // stance to butterfly
+  goalieDrop: { value: 0.23, min: 0.1, max: 0.6, step: 0.01 },      // stance to butterfly
   goaliePush: { value: 5.2, min: 2, max: 10, step: 0.1 },           // T-push speed across the crease
-  goalieHands: { value: 7.5, min: 3, max: 15, step: 0.25 },         // glove and blocker speed
-  goalieError: { value: 0.055, min: 0, max: 0.3, step: 0.005 },     // metres he misreads a shot by
+  goalieHands: { value: 9.5, min: 3, max: 15, step: 0.25 },         // glove and blocker speed
+  goalieError: { value: 0.045, min: 0, max: 0.3, step: 0.005 },     // metres he misreads a shot by
   goalieDepth: { value: 1.45, min: 0.3, max: 3, step: 0.05 },       // how far out he challenges
 
   // ---- cameras (metres, degrees)

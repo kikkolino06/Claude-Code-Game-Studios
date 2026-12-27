@@ -40,7 +40,7 @@
     }
     dir(t) { return this.rules.dir(t); }
     level(t) { const mine = this.users.some(u => u.team === t); return this.users.length === 1 ? (mine ? Math.max(1.6, tune.difficulty) : tune.difficulty) : 2; }
-    aim(p) { return this.users.some(u => u.p === p) ? 0.92 : [1.5, 1.12, 0.95, 0.80][Math.round(this.level(p.team))] || 1; }
+    aim(p) { return this.users.some(u => u.p === p) ? 0.92 : [1.8, 1.55, 1.35, 1.05][Math.round(this.level(p.team))] || 1; }
     goalieEase(g) { if (this.users.length !== 1) return 1; return this.users[0].team === g.team ? [0.75, 0.9, 1, 1.1][tune.difficulty] : [1.7, 1.15, 0.9, 0.7][tune.difficulty]; }
     find(team, id) { return this.men[team].find(p => p.id === id) || this.keepers[team].find(g => g.id === id) || null; }
     userOf(p) { return this.users.find(u => u.p === p) || null; }

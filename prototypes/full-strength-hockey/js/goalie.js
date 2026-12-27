@@ -178,7 +178,7 @@
     const at = { x: m.x + W.rand.norm() * err, y: Math.max(0, m.y + W.rand.norm() * err * 0.8) };
     const down = g.s[S.P + 1] < 0.60, dist = Math.hypot(k.x - g.x, k.z - g.z);
     const c = F.pickSave(at.x, at.y, m.t, { down, style: g.style, speed: Math.hypot(g.vx, g.vz), close: dist < 2.9 && m.t < 0.12 });
-    g.read = { at, t: m.t, c };
+    g.read = { at, t: m.t, c }; g.why = 'shot';
     if (c.move === 'slide') return push(W, g, at.x, 'butterfly');
     commit(W, g, c.move, { aim: c.aim, at, stay: 0.45 + m.t });
     // a small shift of the whole body towards it
@@ -188,10 +188,49 @@
 
   /** Push across: on his feet a T-push, on his knees a butterfly slide. */
   function push(W, g, lx, pose) {
-    const v = M.clamp(Math.abs(lx) * 3.6, 1.5, tune.goaliePush * 0.82) * Math.sign(lx) * g.hand;
+    // hard enough to arrive, and no harder: on his knees the ice slows him, on his feet he stops himself
+    const T = pose === 'butterfly' ? 0.45 : 0.32, v = M.clamp((Math.abs(lx) + (pose === 'butterfly' ? 0.20 : 0)) / T, 1.0, tune.goaliePush * 0.9) * Math.sign(lx) * g.hand;
     g.vx = Math.cos(g.h) * v; g.vz = -Math.sin(g.h) * v;
-    g.state = 'slide'; g.move = pose; g.t = 0; g.slideX = Math.sign(lx); g.until = W.t + 0.45; g.aim = null; g.callName = 'slide'; g.pushT = W.t;
+    g.state = 'slide'; g.move = pose; g.t = 0; g.slideX = Math.sign(lx); g.until = W.t + T; g.aim = null; g.callName = 'slide'; g.pushT = W.t;
     F.fx('spray', { x: g.x, z: g.z, vx: -g.vx, vz: -g.vz, k: 0.5 });
+  }
+
+  // ---- beaten, but not done ------------------------------------------------------------------------------------
+  /** The last-ditch move for a gap on one side. e: glove (the gap is on his glove side), down, belly,
+   *  speed (m/s across), high (the puck is likely to be lifted), behind (it is already past him), acro. */
+  F.lastDitch = function (e) {
+    const S2 = n => n + (e.glove ? 'L' : 'R');
+    if (e.behind) return e.glove ? 'diveL' : 'reachR';                       // back over the line with the glove or the paddle
+    if (e.belly) return e.high ? S2('dive') : 'sprawl';                      // no time to get up: bodies and arms in the way
+    if (e.down) return e.high || e.acro ? S2('dive') : e.glove ? 'splitL' : 'reachR';
+    if (e.acro && e.speed > 1.5) return S2('stack');                         // moving across on his feet: two pads, feet first
+    return e.high ? S2('dive') : S2('split');                                // one long push and the toe to the post
+  };
+  /** A pass across the slot, a rebound to the open side, a deke round him: can he still get there on his
+   *  feet? If not, he throws himself at the open part of the net at the moment the puck will leave. */
+  function beaten(W, g, k, s, gx, opp) {
+    if ((g.state === 'save' && DOWN[g.move] === 2) || (g.bigT || 0) > W.t || (g.x - gx) * s > 0.05) return false;
+    const c = k.owner, ps = k.pass, sp = Math.hypot(k.vx, k.vz), slow = tune.goalieReact * (1.20 - 0.40 * g.a.reflex); let q = null;
+    if (ps && !c && ps.by.team === opp && W.t - ps.t > slow) { const d = Math.hypot(ps.x - k.x, ps.z - k.z); if ((gx - ps.x) * s > 0.4 && Math.hypot(gx - ps.x, ps.z) < 6 && Math.abs(ps.z) < 4.2) q = { x: ps.x, z: ps.z, t: d / Math.max(4, sp), why: 'pass' }; } else if (c && c.team === opp && Math.hypot(gx - k.x, k.z) < 3.4) {
+      const a = c.act && c.act.k === 'shot' ? c.act.phase === 'fire' ? 0.03 : 0.16 : 0.34; q = { x: k.x + k.vx * a * 0.6, z: k.z + k.vz * a * 0.6, t: a, why: Math.abs(c.deke) > 0.3 || W.shootLive ? 'deke' : 'walk' };
+    } else if (!c && !k.held && !k.shot && sp < 9) {
+      let f = 9; for (const p of W.skaters) if (p.team === opp && !p.down) f = Math.min(f, Math.hypot(p.bx - k.x, p.bz - k.z)); const d = Math.hypot(gx - k.x, k.z), n = onNet(W, g, k);
+      if (n.on && n.t < 0.7 && (k.x - g.x) * s > -0.2) q = { x: k.x, z: k.z, t: n.t * 0.6, why: 'trickle' }; else if (d < 3.4 && f < 0.9) q = { x: k.x, z: k.z, t: 0.10 + f / 7, why: 'rebound' };
+    }
+    if (!q || (gx - q.x) * s < 0.06) return false;
+    // the open part of the net: where the lines to the two posts pass him
+    const low = g.s[S.P + 1] < 0.60, cover = low ? 0.78 : 0.62, dx = gx - q.x, u = M.sat((g.x - q.x) / (dx || 1e-6)); let gap = 0, at = 0, mid = 0;
+    const past = (q.x - g.x) * s > 0;
+    for (const post of [-1, 1]) { const z = past ? q.z : M.lerp(q.z, post * (K.POST - 0.10), u), l = z - g.z, o = Math.abs(l) - cover; mid += l / 2; if (o > gap) { gap = o; at = l; } }
+    if (gap < 0.22) return false;
+    const turn = -Math.sin(g.h) * g.hand, lx = at * turn, go = (Math.abs(mid) > gap ? mid : Math.sign(at) * (gap + 0.05)) * turn, d = Math.hypot(gx - q.x, q.z), time = q.t + d / 26, legs = Math.max(0, time - 0.10) * tune.goaliePush * 0.66; // ground he covers with a proper push
+    if (gap < legs * 0.8) { if ((g.pushT || 0) < W.t - 0.45 && g.state !== 'slide') { if (q.why === 'walk' || q.why === 'deke') return false; push(W, g, go, low || time < 0.42 ? 'butterfly' : 'stance'); return true; } return false; }
+    // a pass can still go anywhere: he only throws himself when it is there and somebody is about to shoot
+    const sure = q.why !== 'pass' || q.t < 0.10 && W.skaters.some(p => p.team === opp && (p.act || p.one > 0.3) && Math.hypot(p.bx - q.x, p.bz - q.z) < 1.2);
+    if (!sure || gap < 0.34 || time > 0.36 + (g.style === 'acro' ? 0.06 : 0)) { if (q.why !== 'walk' && q.why !== 'deke' && (g.pushT || 0) < W.t - 0.45) { push(W, g, go, low || time < 0.42 ? 'butterfly' : 'stance'); return true; } return false; }
+    const high = k.y > 0.4 || (low && d < 3 && W.rand() < 0.45), move = F.lastDitch({ glove: lx > 0, down: low, belly: g.s[S.P + 1] < 0.36, speed: Math.hypot(g.vx, g.vz), high, behind: past, acro: g.style === 'acro' });
+    commit(W, g, move, { aim: move.startsWith('dive'), at: { x: M.clamp(lx, -1.3, 1.3), y: high ? 0.75 : 0.14 }, stay: 0.85 }); g.why = q.why; g.bigT = W.t + 2.2;
+    lunge(g, lx, M.clamp((gap + 0.12) / (time + 0.10), 1.4, 3.3 + 1.2 * (g.a.agility || 0.5))); return true;
   }
 
   // ---- the brain ----------------------------------------------------------------------------------------------
@@ -215,18 +254,20 @@
       g.shot = k.shot; g.read = null;
       const tip = k.shot.kind === 'tip', ready = g.head && F.sees(g, k.x, k.z) === 1;
       let react = tune.goalieReact * (1.20 - 0.40 * g.a.reflex) * (tip ? 0.85 : 1) + tune.goalieScreen * Math.min(1, g.screen) + (ready ? 0 : 0.08);
-      if (g.warn > W.t) react *= 0.80;                                      // he saw the wind-up
+      if (g.warn > W.t) react *= 0.60;                                      // he saw the wind-up
       g.readAt = W.t + react;
     }
     if (!k.shot) g.shot = k.owner ? null : g.shot;
     if (g.shot && !g.read && W.t >= g.readAt && !k.owner && !k.held) readShot(W, g);
 
+    if ((W.live || W.shootLive) && beaten(W, g, k, s, gx, opp)) return;
     // the wind-up of a shooter: get set, and in close go down with the release
     const c = k.owner;
     if (c && c.team === opp && c.act && c.act.k === 'shot') {
       const d = Math.hypot(c.x - g.x, c.z - g.z);
       g.warn = W.t + 0.35;
-      if (c.act.phase === 'fire' && d < 2.7 && g.state === 'set') { commit(W, g, 'tight', { stay: 0.6 }); g.read = null; }
+      // no time to react from here: down with the release, body as big as it gets, hands still free
+      if (c.act.phase === 'fire' && d < 6.2 && (g.state === 'set' || g.state === 'slide' || g.state === 'after' || g.state === 'post' && d < 3.5)) { commit(W, g, d < 2.2 ? 'tight' : 'butterfly', { stay: 0.6 }); g.read = null; }
     }
     if (g.state === 'save' || g.state === 'slide') {
       // the puck changed its mind, or he guessed: look again while there is time
@@ -299,7 +340,7 @@
     const c = k.owner, rush = c && c.team !== g.team ? M.clamp(-(c.vx * dx + c.vz * dz) / d, 0, 9) : 0;
     let depth = tune.goalieDepth * (0.85 + 0.3 * g.a.angle) * M.smooth(1.2, 8, d) + 0.30;
     if (d > 13) depth *= 0.86;
-    depth = Math.min(depth, d * 0.42) - 0.035 * rush * (d < 9 ? 1 : 0);
+    depth = Math.min(depth, d * 0.34) - 0.035 * rush * (d < 9 ? 1 : 0);
     depth = Math.max(0.38, depth);
     const ang = Math.abs(dz) / d;
     depth *= 1 - 0.55 * M.smooth(0.72, 0.98, ang);
@@ -397,7 +438,7 @@
     if (g.state === 'idle' && low) { g.vx *= 0.95; g.vz *= 0.95; }
     g.x += g.vx * dt; g.z += g.vz * dt;
     const s = side(W, g), gx = s * K.GOAL;
-    if (!g.pulled && g.state !== 'play') { if ((gx - g.x) * s < 0.16 && Math.abs(g.z) < K.POST + 0.35) { g.x = gx - s * 0.16; g.vx *= 0.3; } g.z = M.clamp(g.z, -2.4, 2.4); }
+    if (!g.pulled && g.state !== 'play') { if ((gx - g.x) * s < 0.16 && Math.abs(g.z) < K.POST + 0.35) { g.x = gx - s * 0.16; g.vx *= 0.3; } if (Math.abs(g.z) > 0.95 && g.z * g.vz > 0) g.vz *= Math.exp(-9 * dt); if ((gx - g.x) * s > 1.9 && g.vx * s < 0) g.vx *= Math.exp(-9 * dt); g.z = M.clamp(g.z, -1.9, 1.9); } // he knows where his posts are
     if (g.pulled) { const b = K.boards(g.x, g.z); if (b.d < 0.3 && !g.leaving) { g.x += b.nx * (0.3 - b.d); g.z += b.nz * (0.3 - b.d); } }
     else if (g.state === 'play') netBox(g, gx, s);
     contact(W, g);
