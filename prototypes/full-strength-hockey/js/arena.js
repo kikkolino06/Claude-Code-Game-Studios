@@ -102,7 +102,7 @@
     uniform sampler2D tBody, tMask, tHead; varying vec2 vU; varying vec3 vTint, vLight; varying float vHead;
     void main(){
       vec4 c; if (vHead < .5) { c = texture2D(tBody, vU); float m = texture2D(tMask, vU).r; float l = dot(c.rgb, vec3(.33)); c.rgb = mix(c.rgb, vTint*(l*1.9), m); } else c = texture2D(tHead, vU);
-      if (c.a < .5) discard; gl_FragColor = vec4(c.rgb*vLight, 1.);
+      if (c.a < .5) discard; c.rgb = mix(vec3(dot(c.rgb, vec3(.33))), c.rgb, .78)*.72; gl_FragColor = vec4(c.rgb*vLight, 1.); // the house lights are down
     }`;
 
   F.Arena = class {

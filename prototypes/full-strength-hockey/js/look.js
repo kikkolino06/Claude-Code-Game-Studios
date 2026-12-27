@@ -5,7 +5,7 @@
 // What things are made of: model geometry and pictures unpacked from assets/, the six crests,
 // jerseys, numbers, equipment colours, sticks, and the light of the building they reflect.
 (function (F) {
-  const T3 = globalThis.THREE, { M } = F, L = (F.Look = {});
+  const T3 = globalThis.THREE, { M, V } = F, L = (F.Look = {});
   const TYPES = { i16: Int16Array, i8: Int8Array, u16: Uint16Array, u8: Uint8Array };
 
   // ---- unpacking -------------------------------------------------------------------------------
@@ -25,6 +25,18 @@
     g.setIndex(new T3.BufferAttribute(L.nums(d.i), 1)); g.computeBoundingSphere();
     return g;
   });
+  /** Press the folds out of the lower half of a jersey: they were made leaning forward and never open again
+   *  when he stands up. Smoothing that keeps the volume; the drawn folds of the normal map stay. */
+  function iron(at, w, ix, p, nor, N, turns) {
+    const n = at.length, adj = Array.from({ length: n }, () => new Set()), E = new Map(); for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = w[ix[t + e]], b = w[ix[t + (e + 1) % 3]]; if (a === b) continue; adj[a].add(b); adj[b].add(a); const q = a < b ? a * 65536 + b : b * 65536 + a; E.set(q, (E.get(q) || 0) + 1); }
+    const rim = new Map(); for (const [q, c] of E) if (c === 1) { const a = Math.floor(q / 65536), b = q % 65536; for (const [x, y] of [[a, b], [b, a]]) { if (!rim.has(x)) rim.set(x, []); rim.get(x).push(y); } }
+    const g = new Float32Array(n).fill(9); let f = [...rim.keys()].filter(q => at[q][1] < 1.02 && at[q][2] < 0.33); for (const q of f) g[q] = 0; while (f.length) { const nx = new Set(); for (const a of f) for (const b of adj[a]) { const l = V.dist(at[a], at[b]); if (g[a] + l < g[b] - 1e-5) { g[b] = g[a] + l; nx.add(b); } } f = [...nx]; }
+    const k = Array.from(g, d => M.ease(M.sat((0.40 - d) / 0.16))), nb = at.map((_, q) => rim.get(q) || [...adj[q]]);
+    for (let i = 0; i < turns * 2; i++) { const s = i % 2 ? -0.53 : 0.50, to = at.map((c, q) => { if (!k[q] || !nb[q].length) return c; let x = 0, y = 0, z = 0; for (const r of nb[q]) { x += at[r][0]; y += at[r][1]; z += at[r][2]; } const m = nb[q].length, h = s * k[q]; return [c[0] + (x / m - c[0]) * h, c[1] + (y / m - c[1]) * h, c[2] + (z / m - c[2]) * h]; }); for (let q = 0; q < n; q++) at[q] = to[q]; }
+    let cz = 0, cn = 0; for (let q = 0; q < n; q++) if (k[q] > 0.9) { cz += at[q][2]; cn++; } cz /= cn || 1; // layers that lie on each other should take the light alike: the way out from the waist
+    const nn = at.map(() => [0, 0, 0]); for (let t = 0; t < ix.length; t += 3) { const [a, b, c] = [w[ix[t]], w[ix[t + 1]], w[ix[t + 2]]], q = V.cross(V.sub(at[b], at[a]), V.sub(at[c], at[a])); for (const r of [a, b, c]) nn[r] = V.add(nn[r], q); }
+    for (let v = 0; v < N; v++) { const q = w[v]; if (!k[q]) continue; const r = V.unit([at[q][0] * 0.62, 0.06, at[q][2] - cz]), m = V.unit(V.lerp(V.unit(nn[q]), r, 0.88 * k[q])), o = V.unit([0, 1, 2].map(c => nor[v * 3 + c] * (1 - k[q]) + m[c] * k[q])); for (let c = 0; c < 3; c++) { p[v * 3 + c] = at[q][c]; nor[v * 3 + c] = o[c]; } }
+  }
   /** Hang the cloth from the armhole: distances run along the garment, not through the air, so that a
    *  raised arm lifts the sleeve and a little of the side, and never drags the hem up after it. */
   function sew(at, w, uv, si, sw, ix, N) {
@@ -34,14 +46,21 @@
     const from = pick => { const g = new Float32Array(n).fill(9); let f = [...edge].filter(q => pick(at[q])); for (const q of f) g[q] = 0; while (f.length) { const nx = new Set(); for (const a of f) for (const [b, l] of adj[a]) if (g[a] + l < g[b] - 1e-5) { g[b] = g[a] + l; nx.add(b); } f = [...nx]; } return g; };
     const cuffs = [from(p => p[2] > 0.33 && p[0] > 0.12), from(p => p[2] > 0.33 && p[0] < -0.12)], hem = from(p => p[1] < 1.02 && p[2] < 0.33), collar = from(p => p[1] > 1.28 && Math.abs(p[0]) < 0.15), S = M.ease;
     const span = cuffs.map(c => { let a = 9, b = 9; for (let q = 0; q < n; q++) { a = Math.min(a, c[q] + hem[q]); b = Math.min(b, c[q] + collar[q]); } return [a, b]; });
+    // what every point follows: the trunk's share and the arm's share apart, each spread evenly over the cloth so that no fold tears
+    const NB = 24, trunk = new Float32Array(n * NB), arms = new Float32Array(n * NB), done = new Uint8Array(n), A = [[6, 7, 8], [10, 11, 12]];
     for (let k = 0; k < N; k++) {
-      const q = w[k], e = cuffs[0][q] < cuffs[1][q] ? 0 : 1, A = e ? [10, 11, 12] : [6, 7, 8], [under, top] = span[e], hole = M.lerp(under * 0.50, top * 0.80, S(M.sat((hem[q] - under * 0.5) / 0.20))), want = 1 - S(M.sat((cuffs[e][q] - hole + 0.075) / 0.15)), y = at[q][1], m = new Map(); let a = 0, rest = 0;
-      for (let j = 0; j < 4; j++) { const b = si[k * 4 + j], v = sw[k * 4 + j]; if (v <= 0) continue; if (A.includes(b)) { m.set(b, (m.get(b) || 0) + v); a += v; } else if (b < 6 || b === 9 || b >= 13) { m.set(b, (m.get(b) || 0) + v); rest += v; } }
-      if (a < 1e-3) { m.set(A[0], 1); a = 1; for (const b of A.slice(1)) m.delete(b); }
-      if (rest < 0.4) { for (const b of [...m.keys()]) if (!A.includes(b)) m.delete(b); const c = S(M.sat((y - 1.10) / 0.16)), h = 1 - S(M.sat((y - 0.88) / 0.16)); m.set(2, c); m.set(1, Math.max(0, 1 - c - h)); m.set(0, h); rest = c + h + Math.max(0, 1 - c - h); }
-      const l = [...m].map(([b, v]) => [b, A.includes(b) ? v / a * want : v / rest * (1 - want)]).sort((x, z) => z[1] - x[1]).slice(0, 4), sum = l.reduce((s, x) => s + x[1], 0) || 1;
+      const q = w[k]; if (done[q]) continue; done[q] = 1; const e = cuffs[0][q] < cuffs[1][q] ? 0 : 1, y = at[q][1]; let a = 0, rest = 0;
+      for (let j = 0; j < 4; j++) { const b = si[k * 4 + j], v = sw[k * 4 + j]; if (v <= 0) continue; if (A[e].includes(b)) { arms[q * NB + b] += v; a += v; } else if (b < 6 || b === 9 || b >= 13) { trunk[q * NB + b] += v; rest += v; } }
+      if (a > 1e-3) for (const b of A[e]) arms[q * NB + b] /= a; else arms[q * NB + A[e][0]] = 1;
+      const c = S(M.sat((y - 1.10) / 0.16)), h = 1 - S(M.sat((y - 0.88) / 0.16)), own = S(M.sat((rest - 0.30) / 0.60)) * M.sat(0.35 + (y - 0.80) / 0.35); for (let b = 0; b < NB; b++) trunk[q * NB + b] *= rest > 1e-3 ? own / rest : 0; const o = rest > 1e-3 ? 1 - own : 1; trunk[q * NB + 2] += o * c; trunk[q * NB + 1] += o * Math.max(0, 1 - c - h); trunk[q * NB] += o * h;
+    }
+    const even = (T, times) => { let from2 = T; for (let i = 0; i < times; i++) { const to = new Float32Array(T.length); for (let q = 0; q < n; q++) { const m = adj[q].size || 1; for (const r of adj[q].keys()) for (let b = 0; b < NB; b++) to[q * NB + b] += from2[r * NB + b]; for (let b = 0; b < NB; b++) to[q * NB + b] = (to[q * NB + b] / m + from2[q * NB + b]) * 0.5; } from2 = to; } return from2; }, tr = even(trunk, n > 1300 ? 20 : 8), ar = even(arms, 3);
+    for (let k = 0; k < N; k++) {
+      const q = w[k], e = cuffs[0][q] < cuffs[1][q] ? 0 : 1, [under, top] = span[e], hole = M.lerp(under * 0.50, top * 0.80, S(M.sat((hem[q] - under * 0.5) / 0.20))), want = 1 - S(M.sat((cuffs[e][q] - hole + 0.075) / 0.15)), l = [];
+      for (let b = 0; b < NB; b++) { const v = ar[q * NB + b] * want + tr[q * NB + b] * (1 - want); if (v > 1e-4) l.push([b, v]); } l.sort((x, z) => z[1] - x[1]); l.length = Math.min(4, l.length); const sum = l.reduce((x, y) => x + y[1], 0) || 1;
       for (let j = 0; j < 4; j++) { si[k * 4 + j] = l[j] ? l[j][0] : 0; sw[k * 4 + j] = l[j] ? l[j][1] / sum : 0; }
     }
+    return hem;
   }
   /** A jersey with, for every vertex, how far it lies from the collar, the hem and the cuff (rim.xyz),
    *  so that stripes run along the garment's own edges; and a dark base layer round the neck (rim.w). */
@@ -49,6 +68,7 @@
     const d = F.DATA.models[`${kind}_jersey${lod}`], p = L.nums(d.p), n = L.nums(d.n), uv = L.nums(d.uv), si = L.nums(d.si), sw = L.nums(d.sw), ix = L.nums(d.i), N = p.length / 3;
     const id = new Map(), w = new Uint32Array(N), at = [], E = new Map(), adj = new Map();
     for (let k = 0; k < N; k++) { const q = `${Math.round(p[k * 3] * 2000)},${Math.round(p[k * 3 + 1] * 2000)},${Math.round(p[k * 3 + 2] * 2000)}`; if (!id.has(q)) { id.set(q, at.length); at.push([p[k * 3], p[k * 3 + 1], p[k * 3 + 2]]); } w[k] = id.get(q); }
+    iron(at, w, ix, p, n, N, [44, 14, 6][lod]);
     for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = w[ix[t + e]], b = w[ix[t + (e + 1) % 3]]; if (a !== b) { const q = a < b ? a * 65536 + b : b * 65536 + a; E.set(q, (E.get(q) || 0) + 1); } }
     for (const [q, c] of E) if (c === 1) { const a = Math.floor(q / 65536), b = q % 65536; for (const [x, y] of [[a, b], [b, a]]) { if (!adj.has(x)) adj.set(x, []); adj.get(x).push(y); } }
     const loops = [], seen = new Set();
@@ -58,8 +78,8 @@
     // the base layer: rings from the chest up the neck, [height, half width, half depth, centre z, share of the neck bone]
     const RING = [[1.340, 0.112, 0.082, 0.128, 0], [1.372, 0.101, 0.079, 0.138, 0.25], [1.398, 0.094, 0.075, 0.147, 0.6], [1.424, 0.089, 0.072, 0.153, 0.9], [1.441, 0.0865, 0.070, 0.156, 1], [1.4435, 0.082, 0.066, 0.156, 1], [1.430, 0.079, 0.063, 0.155, 1]], SEG = lod ? 14 : 24, extra = lod > 1 ? 0 : RING.length * (SEG + 1), T = N + extra;
     const P = new Float32Array(T * 3), Q = new Float32Array(T * 3), U = new Float32Array(T * 2), SI = new Uint16Array(T * 4), SW = new Float32Array(T * 4), RM = new Float32Array(T * 4), I = [...ix];
-    P.set(p); Q.set(n); U.set(uv); sew(at, w, uv, si, sw, ix, N); SI.set(si); SW.set(sw);
-    for (let k = 0; k < N; k++) { const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], arm = uv[k * 2 + 1] < 0.38; RM[k * 4] = arm ? 1 : near(collar, x, y, z); RM[k * 4 + 1] = arm ? 1 : near(hem, x, y, z); RM[k * 4 + 2] = arm ? near(cuff(uv[k * 2] < 0.5 ? 1 : -1) || hem, x, y, z) : 1; }
+    P.set(p); Q.set(n); U.set(uv); const low = sew(at, w, uv, si, sw, ix, N); SI.set(si); SW.set(sw);
+    for (let k = 0; k < N; k++) { const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], arm = uv[k * 2 + 1] < 0.38; RM[k * 4] = arm ? 1 : near(collar, x, y, z); RM[k * 4 + 1] = arm && low[w[k]] > 0.46 ? 1 : near(hem, x, y, z); RM[k * 4 + 2] = arm ? near(cuff(uv[k * 2] < 0.5 ? 1 : -1) || hem, x, y, z) : 1; }
     if (extra) RING.forEach(([y, a, b, cz, nk], r) => { for (let j = 0; j <= SEG; j++) { const k = N + r * (SEG + 1) + j, t = j / SEG * M.PI2, c = Math.cos(t), e = Math.sin(t), q = r < 5 ? 1 : -1; P.set([a * c, y, cz + b * e], k * 3); const nl = Math.hypot(c / a, e / b); Q.set([q * c / a / nl, r > 3 && r < 6 ? 0.6 : 0.1, q * e / b / nl], k * 3); U.set([0.5, 0.39], k * 2); SI.set([2, 3, 0, 0], k * 4); SW.set([1 - nk, nk, 0, 0], k * 4); RM.set([1, 1, 1, 1], k * 4); if (r && j) { const u = k, v = k - 1, m = u - SEG - 1, o = v - SEG - 1; I.push(m, o, u, o, v, u); } } });
     const g = new T3.BufferGeometry(), A = (nm, arr, sz) => g.setAttribute(nm, new T3.BufferAttribute(arr, sz)); A('position', P, 3); A('normal', Q, 3); A('uv', U, 2); A('skinIndex', SI, 4); A('skinWeight', SW, 4); A('rim', RM, 4); g.setIndex(I); g.computeBoundingSphere(); return g;
   });

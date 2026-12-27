@@ -42,13 +42,25 @@
   const part = (d, face) => { const g = new T3.BufferGeometry(), a = Array.isArray(d.p) ? d.p[face] : d.p; g.setAttribute('position', new T3.BufferAttribute(L.nums(a), 3)); g.setAttribute('normal', new T3.BufferAttribute(L.nums(d.n), 3)); g.setIndex(new T3.BufferAttribute(L.nums(d.i), 1)); return g; };
   const parts = new Map(), partGeo = (k, face = 0) => { const q = k + face; if (!parts.has(q)) parts.set(q, part(D[k], face)); return parts.get(q); };
 
+  /** A set of teeth for one mouth: an arch of single teeth in their gums. gap: which front tooth a puck took, or -1. */
+  const dentures = new Map(); function denture(face, low, gap) {
+    const key = [face, low, gap].join(); if (dentures.has(key)) return dentures.get(key);
+    const src = L.nums(D[low ? 'teethL' : 'teethU'].p[face]), P = [], N = [], C = [], I = [], lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = 0; i < src.length; i++) { lo[i % 3] = Math.min(lo[i % 3], src[i]); hi[i % 3] = Math.max(hi[i % 3], src[i]); }
+    const a = low ? 0.0235 : 0.0262, b = 0.040, zf = hi[2] - (low ? 0.0036 : 0.0012), bite = low ? hi[1] - 0.0012 : lo[1] + 0.0004, up = low ? -1 : 1, W = low ? [5.3, 5.8, 6.8, 7, 7.2, 10.5] : [8.6, 6.7, 7.7, 7, 6.8, 10.2], H = low ? [8.6, 8.8, 9.8, 8.4, 7.8, 7.2] : [10.2, 9.0, 10.0, 8.4, 7.8, 7.2], at = t => [a * Math.sin(t), zf - b + b * Math.cos(t)];
+    const blob = (c, r, sz, col, pow, seg = 10, ring = 8, bend = 0) => { const s0 = P.length / 3; for (let i = 0; i <= ring; i++) for (let j = 0; j <= seg; j++) { const th = i / ring * Math.PI, ph = j / seg * M.PI2, q = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)], e = q.map(v => Math.sign(v) * Math.pow(Math.abs(v), pow)), x = e[0] * sz[0], y = e[1] * sz[1], z = e[2] * sz[2] - bend * e[0] * e[0]; const n = V.unit(q.map((v, k) => Math.sign(v) * Math.pow(Math.abs(v), 2 - pow) / sz[k])); P.push(c[0] + x * r[0] + z * r[1], c[1] + y, c[2] - x * r[1] + z * r[0]); N.push(n[0] * r[0] + n[2] * r[1], n[1], -n[0] * r[1] + n[2] * r[0]); const k = col.length > 3 ? M.lerp(col[3], 1, M.sat(0.5 - 0.5 * e[1] * up + 0.35)) : 1; C.push(col[0] * k, col[1] * k, col[2] * k * (col.length > 3 ? M.lerp(0.9, 1, k) : 1)); } for (let i = 0; i < ring; i++) for (let j = 0; j < seg; j++) { const u = s0 + i * (seg + 1) + j, v = u + seg + 1; I.push(u, u + 1, v, u + 1, v + 1, v); } };
+    for (const side of [1, -1]) { let t = 0; for (let i = 0; i < 6; i++) { const w = W[i] / 1000, sp = Math.hypot(a * Math.cos(t + 0.06), b * Math.sin(t + 0.06)), t1 = t + w / 2 / sp, [x, z] = at(t1), dx = a * Math.cos(t1), dz = -b * Math.sin(t1), l = Math.hypot(dx, dz), h = H[i] / 1000, n = side < 0 ? i + 6 : i, tone = 1 - 0.035 * i - (i === 2 ? 0.04 : 0); t = t1 + w / 2 / Math.hypot(a * Math.cos(t1), b * Math.sin(t1));
+      if (!(gap === n || (gap > 5 && gap === n + 6))) blob([side * x, bite + up * h * 0.5 + (i === 1 && !low ? 0.0007 : 0), z - 0.0018], [dx / l, -dz / l * side], [w * 0.492, h * 0.5, i > 2 ? 0.0042 : 0.0030], low ? [0.50 * tone, 0.46 * tone, 0.39 * tone, 0.75] : [0.70 * tone, 0.655 * tone, 0.56 * tone, 0.82], 0.62, 12, 8, 0.0006);
+      blob([side * x, bite + up * (h * 0.86 + 0.0022), z - 0.0032], [dx / l, -dz / l * side], [w * 0.60, 0.0042, 0.0046], [0.42, 0.135, 0.13], 0.85, 8, 6); } }
+    const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(C, 3)); g.setIndex(I); dentures.set(key, g); return g;
+  }
+
   // ---- materials -----------------------------------------------------------------------------------------------
   const shared = { time: { value: 0 } };
   /** Cloth that moves, with the wearer's own name and number laid over the club's jersey. */
   function cloth(map, kind, own, cut) {
     const m = new T3.MeshStandardMaterial({ map, normalMap: L.map(kind + '_jersey_n'), aoMap: L.map(kind + '_jersey_ao'), aoMapIntensity: 1, roughness: 0.86, metalness: 0, side: T3.DoubleSide, envMapIntensity: 1 });
     m.normalScale.set(1, 1);
-    const u = (m.userData.u = { uTime: shared.time, uWind: { value: new T3.Vector3() }, tNum: { value: own ? own.tex : null }, uCell: { value: own ? own.cell : new T3.Vector4() }, cNum: { value: new T3.Color(own ? own.num : '#fff') }, cEdge: { value: new T3.Color(own ? own.edge : '#000') }, uBand: { value: cut ? cut.bands : Array.from({ length: 8 }, () => new T3.Vector4(9, 0, 0, 0)) }, uStripe: { value: [new T3.Color(cut ? cut.trim : '#101113'), new T3.Color(cut ? cut.line : '#101113')] }, uWave: { value: cut ? cut.wave : 0 }, uYoke: { value: cut ? cut.yoke : 0 } });
+    const u = (m.userData.u = { uTime: shared.time, uWind: { value: new T3.Vector3() }, tNum: { value: own ? own.tex : null }, uCell: { value: own ? own.cell : new T3.Vector4() }, cNum: { value: new T3.Color(own ? own.num : '#fff') }, cEdge: { value: new T3.Color(own ? own.edge : '#000') }, uBand: { value: cut ? cut.bands : Array.from({ length: 8 }, () => new T3.Vector4(9, 0, 0, 0)) }, uStripe: { value: [new T3.Color(cut ? cut.trim : '#101113'), new T3.Color(cut ? cut.line : '#101113')] }, uWave: { value: cut ? cut.wave : 0 }, uYoke: { value: cut ? cut.yoke : 0 }, uBare: { value: 0 } });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind; attribute vec4 rim; varying vec4 vRim; varying vec3 vRest;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -58,12 +70,13 @@
           float w = sin(uv.x*31.+uTime*13.+uWind.z)*.55 + sin(uv.x*57.-uv.y*22.-uTime*19.)*.45;
           transformed += objectNormal*(k*a*w); transformed.z -= k*uWind.x*(.6+.4*sin(uTime*9.+uv.x*19.+uWind.z)); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec4 vRim; varying vec3 vRest; uniform vec4 uBand[8]; uniform vec3 uStripe[2]; uniform float uWave, uYoke;
+        varying vec4 vRim; varying vec3 vRest; uniform vec4 uBand[8]; uniform vec3 uStripe[2]; uniform float uWave, uYoke, uBare;
         float stripe(float d, float a, float w){ float e = fwidth(d)*.7 + 1e-5; return smoothstep(a-e, a+e, d)*(1.-smoothstep(a+w-e, a+w+e, d)); }
         ${own ? 'uniform sampler2D tNum; uniform vec4 uCell; uniform vec3 cNum, cEdge;\nvoid decal(vec2 q, inout vec4 c){ vec2 e = clamp(q, .012, .988); vec4 t = texture2D(tNum, uCell.xy + e*uCell.zw); c.rgb = mix(c.rgb, cEdge, t.g); c.rgb = mix(c.rgb, cNum, t.r); }' : ''}`).replace('#include <map_fragment>', `#include <map_fragment>
-        { vec2 p = vMapUv; bool arm = p.y < .38; ${kind === 'goalie' ? 'if (arm && vRim.z < .10) discard;' : ''}
-          float d = arm ? vRim.z : vRim.y + uWave*sin(atan(vRest.x, vRest.z)*15.);
-          for (int i = 0; i < 8; i++) { vec4 b = uBand[i]; if ((b.w > .5) == arm) diffuseColor.rgb = mix(diffuseColor.rgb, uStripe[b.z > .5 ? 1 : 0], stripe(d, b.x, b.y)); }
+        { vec2 p = vMapUv; bool arm = p.y < .38; if (uBare > .5 && (!arm || vRim.z > .26)) discard; // seen from inside the helmet: sleeves only
+          ${kind === 'goalie' ? 'if (arm && vRim.z < .10) discard;' : ''}
+          float low = vRim.y + uWave*sin(atan(vRest.x, vRest.z)*15.); // the flank is cut in one piece with the sleeve: waist stripes run on across it
+          for (int i = 0; i < 8; i++) { vec4 b = uBand[i]; float d = b.w > .5 ? vRim.z : low; diffuseColor.rgb = mix(diffuseColor.rgb, uStripe[b.z > .5 ? 1 : 0], stripe(d, b.x, b.y)); }
           ${own ? `if (!arm) { if (p.x > .5) decal(vec2((p.x-.75)*1.30/.46+.5, (p.y-.688)*1.60/.40+.5), diffuseColor); }
           else { float cx = p.x < .5 ? .25 : .75; vec2 q = vec2((p.x-cx)*1.8/.200+.5, (p.y-.262)*2.33/.145+.5); q.y = q.y*.70; if (q.y < .70) decal(q, diffuseColor); }` : ''}
           if (uYoke > .5) { vec3 q = vRest - vec3(0., 1.42, .10); q.x = abs(q.x); // shoulders: a point, a round yoke or a single line
@@ -71,19 +84,24 @@
             if (uYoke < 2.5) { diffuseColor.rgb = mix(diffuseColor.rgb, uStripe[uYoke < 1.5 ? 1 : 0], 1.-smoothstep(lim-e, lim+e, y)); }
             diffuseColor.rgb = mix(diffuseColor.rgb, uStripe[uYoke < 1.5 || uYoke > 2.5 ? 0 : 1], stripe(y, lim, uYoke > 2.5 ? .020 : .013)); }
           float col = vRim.x, e = fwidth(col)*.7 + 1e-5; diffuseColor.rgb = mix(diffuseColor.rgb, uStripe[0], 1.-smoothstep(.026-e, .026+e, col));
-          float edge = min(arm ? vRim.z : min(vRim.y, vRim.x), 1.); diffuseColor.rgb *= 1.-.35*(1.-smoothstep(.002, .006, edge)) - .18*stripe(edge, .020, .002);
-          if (vRim.w > .5) diffuseColor.rgb = vec3(.012,.013,.016); if (!gl_FrontFacing) diffuseColor.rgb *= .30; }`);
+          float edge = min(arm ? min(vRim.y, vRim.z) : min(vRim.y, vRim.x), 1.); diffuseColor.rgb *= 1.-.35*(1.-smoothstep(.002, .006, edge)) - .18*stripe(edge, .020, .002);
+          if (vRim.w > .5) diffuseColor.rgb = vec3(.012,.013,.016); if (inside < 0.) diffuseColor.rgb *= .30; }`)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        float inside = gl_FrontFacing || dot(normalize(vNormal), normalize(vViewPosition)) > .12 ? 1. : -1.; // a pinched fold is still the outside of the shirt`)
+        .replace('#include <normal_fragment_begin>', T3.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', 'inside'))
+        .replace('#include <normal_fragment_maps>', T3.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'float pressed = smoothstep(.16, .40, vRim.y); mapN.xy *= normalScale*mix(.10, 1., pressed);')) // the lower half was ironed: the old creases go with it
+        .replace('#include <aomap_fragment>', T3.ShaderChunk.aomap_fragment.replace(/float ambientOcclusion = ([^;]+);/, 'float ambientOcclusion = mix(.92, $1, smoothstep(.16, .40, vRim.y));'));
     };
     m.customProgramCacheKey = () => 'cloth' + (own ? 1 : 0) + kind;
     return m;
   }
-  function gear(map, kind, mask) {
+  function gear(map, kind, mask, bare) {
     const orm = L.surf(kind), m = new T3.MeshStandardMaterial({ map, normalMap: L.map(kind + '_gear_n'), aoMap: L.map(kind + '_gear_ao'), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: 1 });
     // the pants draw in where the jersey hangs over them, so they never show through it
-    const own = kind === 'goalie' && mask, u = (m.userData.u = { tMask: { value: own ? mask.tex : null }, uCoat: { value: own ? mask.coat : new T3.Vector3() }, uCage: { value: own ? mask.cage : new T3.Color() } });
+    const own = kind === 'goalie' && mask, hat = kind === 'goalie' ? -1 : D[kind + '_parts'].indexOf('helmet'), HEAD_O = D.rest.head.o, u = (m.userData.u = { tMask: { value: own ? mask.tex : null }, uCoat: { value: own ? mask.coat : new T3.Vector3() }, uCage: { value: own ? mask.cage : new T3.Color() } });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying float vPart; varying vec3 vMaskAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vMaskAt = position;\nif (part < .5) transformed -= objectNormal*(.040*smoothstep(.74,.86,position.y));');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying float vPart; varying vec3 vMaskAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vMaskAt = position;\nif (part < .5) transformed -= objectNormal*(.040*smoothstep(.74,.86,position.y));' + (bare ? `\nif (part < .5 || part == ${hat < 0 ? 14 : hat}. || part > ${hat < 0 ? 13 : hat}.) transformed *= 0.;` : ''));
       if (own) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying float vPart; varying vec3 vMaskAt; uniform sampler2D tMask; uniform vec3 uCoat, uCage; float shellK = 0., cageK = 0., spark = 0.;
         float flakeH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }`).replace('#include <map_fragment>', `#include <map_fragment>
@@ -95,8 +113,25 @@
         } else { cageK = 1.; diffuseColor.rgb = uCage; } }`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, uCoat.x*(1. - .5*spark), shellK); metalnessFactor = mix(metalnessFactor, min(1., uCoat.y + spark*.25), shellK);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(mix(normal, nonPerturbedNormal, shellK*.88)); // a lacquered shell is smooth`);
+      else if (hat >= 0) { // the helmet: light runs over its true form, and the vents, seam and ridge are drawn where they are cut
+        const form = `vec3 hq = P - vec3(${HEAD_O.map(v => v.toFixed(5)).join()}); vec3 hc = hq - vec3(0., .060, .012);`;
+        s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+          if (abs(part - ${hat}.) < .5) { vec3 P = position; ${form} if (length(hc/vec3(.1000,.1155,.1220)) > 1.) { vec3 A = vec3(.1045,.1230,.1275), a = hc - vec3(0.,.004,-.002), C = vec3(.094,.088,.082), c = hc - vec3(0.,-.016,-.050); float da = (length(a/A) - 1.)*.115, dc = (length(c/C) - 1.)*.088; objectNormal = normalize(mix(normalize(a/(A*A)), normalize(c/(C*C)), smoothstep(-.02, .02, da - dc))); } }`);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+          varying float vPart; varying vec3 vMaskAt; float shellK = 0., vent = 0., hatH = 0.;
+          float slot(vec3 q, float x, float z, float l) { float a = max(abs(q.z - z) - l, 0.), b = (abs(q.x) - x)/.85; return sqrt(a*a + b*b); }`).replace('#include <map_fragment>', `#include <map_fragment>
+          if (abs(vPart - ${hat}.) < .5) { vec3 P = vMaskAt; ${form} shellK = smoothstep(1., 1.012, length(hc/vec3(.0985,.1140,.1205)));
+            float d = 1., ax = abs(hq.x); if (hq.y > .062) { d = min(d, slot(hq, .024, .070, .020)); d = min(d, slot(hq, .024, .012, .020)); d = min(d, slot(hq, .024, -.055, .022)); d = min(d, slot(hq, .066, .058, .015)); d = min(d, slot(hq, .070, -.030, .018)); d = min(d, slot(hq, .058, -.088, .014)); }
+            float e = fwidth(d)*.6 + 1e-5; vent = 1. - smoothstep(.0052 - e, .0052 + e, d); hatH = .0016*smoothstep(.0046, .0110, d);
+            hatH += .0024*exp(-pow(ax/.016, 2.))*smoothstep(.09, .13, hq.y); float seam = abs(hq.z + .006 + .25*(ax - .05)); hatH -= .0014*exp(-pow(seam/.0016, 2.))*smoothstep(.03, .05, hq.y); hatH -= .0020*exp(-pow((ax - .046 - .10*clamp(-hq.z, 0., .1))/.0040, 2.))*smoothstep(.09, .115, hq.y);
+            diffuseColor.rgb *= 1. - .35*shellK*exp(-pow(seam/.0010, 2.))*smoothstep(.03, .05, hq.y); vent = max(vent, (1. - shellK)*step(.062, hq.y)*step(d, .0085)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.010), vent); shellK = max(shellK, vent); }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, .24, shellK*(1. - vent)); roughnessFactor = mix(roughnessFactor, .95, vent);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          if (shellK > 0.) { vec3 N = normalize(nonPerturbedNormal), sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1), hx = dFdx(hatH), hy = dFdy(hatH), far = smoothstep(.0035, .0008, length(fwidth(vMaskAt))); vec3 g = sign(det)*(hx*r1 + hy*r2)*far*(1. - vent); g *= min(1., .55*abs(det)/max(length(g), 1e-12)); normal = normalize(mix(normal, normalize(abs(det)*N - g), shellK)); }`)
+          .replace('#include <aomap_fragment>', T3.ShaderChunk.aomap_fragment.replace(/float ambientOcclusion = ([^;]+);/, 'float ambientOcclusion = mix($1, vent > .5 ? .35 : 1., shellK);'));
+      }
     };
-    m.customProgramCacheKey = () => 'gear' + (own ? 1 : 0); return m;
+    if (!bare) m.userData.bare = () => m.userData.own1 || (m.userData.own1 = gear(m.map, kind, mask, true)); // the wearer's own view of it: gloves and skates
+    m.customProgramCacheKey = () => 'gear' + (own ? 1 : 0) + hat + (bare ? 'b' : ''); return m;
   }
   const surf = new Map(); L.surf = kind => { if (!surf.has(kind)) surf.set(kind, L.tex(L.gearSurf(kind, 2))); return surf.get(kind); };
   const skins = new Map();
@@ -145,7 +180,7 @@
     detail(px) {
       const lod = px > 300 ? 0 : px > 70 ? 1 : 2; if (lod === this.lod) return; this.lod = lod;
       const g = n => L.geo(this.kind + n + lod); this.a[0].geometry = L.clothGeo(this.kind, lod); this.a[1].geometry = g('_gear'); const h = this.a[2]; h.geometry = headGeo(this.info.face, lod); h.updateMorphTargets(); if (lod) h.morphTargetInfluences = undefined;
-      if (lod === 0 && !this.teeth && this.kind !== 'goalie') { this.teeth = ['teethU', 'teethL', 'tongue'].map((k, i) => { const m = new T3.Mesh(partGeo(k, this.info.face), this.world.mats[i === 2 ? 'tongue' : 'teeth']); m.matrixAutoUpdate = false; m.layers.set(MAIN); m.frustumCulled = false; this.group.add(m); return m; }); }
+      if (lod === 0 && !this.teeth && this.kind !== 'goalie') { this.teeth = ['teethU', 'teethL', 'tongue'].map((k, i) => { const lost = (this.info.num * 7 + this.info.face * 3) % 11, m = new T3.Mesh(i === 2 ? partGeo(k, this.info.face) : denture(this.info.face, i === 1, i ? -1 : lost === 0 ? 0 : lost === 3 ? 7 : lost === 6 ? 1 : -1), this.world.mats[i === 2 ? 'tongue' : 'teeth']); m.matrixAutoUpdate = false; m.layers.set(MAIN); m.frustumCulled = false; this.group.add(m); return m; }); }
       if (this.teeth) for (const m of this.teeth) m.visible = lod === 0;
     }
     /** A small cut on the cheekbone, on the side he was hit. */
@@ -163,7 +198,7 @@
       const c = at(B.spine); this.ball.center.set(c[0], c[1], c[2]);
       if (this.lod === 0) {
         const m = this.a[2].morphTargetInfluences, e = q.face; if (m) for (let i = 0; i < 7; i++) m[i] = i === 3 ? e[3] * (1 - 0.45 * e[2]) : e[i];
-        if (this.teeth) { const open = e[2], shut = 1 - M.sat(open * 2.6 - 0.22 + e[3] * 0.25); for (let i = 0; i < 3; i++) { const t = this.teeth[i].matrix; this.teeth[i].visible = shut < 0.9; t.copy(this.head).multiply(J2.makeTranslation(0, (i ? -1 : 1) * 0.0025 * shut, -0.0085 * shut - 0.002)); if (i) t.multiply(J.makeRotationX(open * 0.20)).multiply(J2.makeTranslation(0, -open * 0.006, -open * 0.004)); this.teeth[i].matrixWorld.copy(t); } }
+        if (this.teeth) { const open = e[2], shut = 1 - M.sat(open * 2.6 - 0.22 + e[3] * 0.25); for (let i = 0; i < 3; i++) { const t = this.teeth[i].matrix; this.teeth[i].visible = shut < 0.9; t.copy(this.head).multiply(J2.makeTranslation(0, i ? -0.0025 * shut : 0.0025 * shut - 0.0095 * M.sat(open * 1.5) - 0.0025 * e[3], -0.0085 * shut - 0.002)); if (i) t.multiply(J.makeRotationX(open * 0.20)).multiply(J2.makeTranslation(0, -open * 0.013 - (i === 2 ? open * 0.004 : 0), -open * 0.006 - (i === 2 ? 0.006 : 0))); this.teeth[i].matrixWorld.copy(t); } }
       }
       if (this.cut && this.cut.visible) { const c = this.cut.at, m = this.cut.matrix; m.copy(this.head).multiply(J2.makeTranslation(c[0] * this.cut.side, c[1], c[2] - 0.0006)).multiply(J.makeRotationZ(this.cut.side * 0.5)).multiply(Q1.makeScale(0.0085, 0.0017, 0.0018)); this.cut.matrixWorld.copy(m); }
       const u = this.mats.cloth.userData.u, sp = q.speed || 0; u.uWind.value.set(0.004 * sp * (q.kindBack ? -0.5 : 1), 0.0022 + 0.0011 * sp, this.phase);
@@ -179,7 +214,7 @@
     constructor(scene, quality) {
       this.scene = scene; this.rigs = new Map(); this.q = quality; this.tex = []; this.time = 0;
       this.mats = {
-        teeth: new T3.MeshStandardMaterial({ color: '#d9d3c4', roughness: 0.3 }), cut: new T3.MeshStandardMaterial({ color: '#6d120f', roughness: 0.25 }), tongue: new T3.MeshStandardMaterial({ color: '#8e3b3a', roughness: 0.45 }),
+        teeth: new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, side: T3.DoubleSide }), cut: new T3.MeshStandardMaterial({ color: '#6d120f', roughness: 0.25 }), tongue: new T3.MeshStandardMaterial({ color: '#8e3b3a', roughness: 0.45 }),
         eye: eyeMat(), hair: new T3.MeshStandardMaterial({ color: '#fff', roughness: 0.55, side: T3.DoubleSide }),
         visor: new T3.MeshStandardMaterial({ color: '#0d1418', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, side: T3.DoubleSide, envMapIntensity: 0.55, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }),
       };
@@ -223,7 +258,7 @@
     draw(q, hide) {
       const r = this.rigs.get(q.key); if (!r) return null; this.left.delete(q.key);
       const c = this.cam.position, d = Math.max(0.3, Math.hypot(c.x - q.x, c.y - 1, c.z - q.z)), px = 1.85 / d * this.k * this.q.detail;
-      r.show(true); r.detail(px); r.bruise(q.who && q.who.mark); r.set(q); r.a[2].visible = !hide; r.a[1].material = r.mats.gear;
+      r.show(true); r.detail(px); r.bruise(q.who && q.who.mark); r.set(q); r.a[2].visible = !hide; r.mats.cloth.userData.u.uBare.value = hide ? 1 : 0; r.a[1].material = hide ? r.mats.gear.userData.bare() : r.mats.gear;
       if (!hide && px > 60) {
         const e = D.heads.eye[r.info.face], er = D.heads.eyeR[r.info.face];
         for (let i = 0; i < 2; i++) { E1.set(q.eye[1], q.eye[0], 0, 'YXZ'); J.makeRotationFromEuler(E1); J.setPosition(e[i][0], e[i][1], e[i][2]); J.scale(V1.setScalar(er[i])); Q1.multiplyMatrices(r.head, J); this.eyes.setMatrixAt(this.nEye, Q1); this.eyes.setColorAt(this.nEye++, r.eyeCol); }

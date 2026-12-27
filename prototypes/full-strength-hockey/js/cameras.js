@@ -34,7 +34,7 @@
         const z = tune.camZoom * (s.dead ? 0.94 : 1); this.go([this.fx * 0.66, tune.camHeight, tune.camBack], [this.fx, 0, -1.1 + M.clamp(this.fz * 0.20, -1.4, 1.2) + 0.5 * near], z, 0, dt); return;
       }
       if (m === 'end') {
-        const d = s.dir || 1, X = px * d, tx = M.clamp(X + 1.5, -20, 22); this.fx = this.cut ? tx : M.damp(this.fx, tx, tune.camLag * 0.9, dt); this.fz = this.cut ? pz : M.damp(this.fz, pz, 2.2, dt);
+        const d = s.dir || 1, X = s.wide && who ? Math.min(px * d, who.x * d + 1) : px * d, tx = M.clamp(X + 1.5, -20, 22); this.fx = this.cut ? tx : M.damp(this.fx, tx, tune.camLag * 0.9, dt); this.fz = this.cut ? pz : M.damp(this.fz, pz, 2.2, dt);
         const back = Math.max(-37, this.fx - tune.endBack), lift = tune.endHeight + Math.max(0, -29 - back) * 0.35; this.go([d * back, lift, this.fz * 0.60], [d * (this.fx + 4.5), 0, this.fz * 0.86], tune.endZoom, 0, dt); return;
       }
       const goalA = Math.atan2(s.dir * K.GOAL - who.x, -who.z), puckA = Math.atan2(px - who.x, pz - who.z), dp = H(px - who.x, pz - who.z), dg = H(s.dir * K.GOAL - who.x, who.z);
@@ -43,7 +43,7 @@
         const a = this.yaw, sx = Math.sin(a), cz = Math.cos(a), [ix, iz] = K.inside(who.x - sx * tune.chaseBack + cz * 0.55, who.z - cz * tune.chaseBack - sx * 0.55, 0.35), sq = 1 - M.sat(H(ix - who.x, iz - who.z) / tune.chaseBack);
         this.go([ix, tune.chaseHeight + sq * 1.4, iz], [who.x + sx * 5, 0.75, who.z + cz * 5], tune.chaseZoom, 14, dt); return;
       }
-      const h = who.bones.o[B.head], a = this.yaw - s.pointer[0] * 0.95, pt = -0.10 - s.pointer[1] * 0.42, f = who.bones.f[B.head]; this.hide = who.key;
+      const h = who.bones.o[B.head], a = who.h + M.clamp(M.wrap(this.yaw - s.pointer[0] * 0.95 - who.h), -1.95, 1.95), pt = -0.10 - s.pointer[1] * 0.42, f = who.bones.f[B.head]; this.hide = who.key;
       const eye = [h[0] + f[3] * 0.06 + f[6] * 0.13, h[1] + f[4] * 0.06 + f[7] * 0.13, h[2] + f[5] * 0.06 + f[8] * 0.13]; this.go(eye, [eye[0] + Math.sin(a) * Math.cos(pt), eye[1] + Math.sin(pt), eye[2] + Math.cos(a) * Math.cos(pt)], tune.helmetZoom, 0, dt);
     }
     /** A close-up of one person. side: which way round him; back: metres away. */
@@ -56,14 +56,15 @@
     }
     /** Replay angles for a goal at side s. p: the puck now; who: the scorer; g: the goalie. */
     replay(n, s, p, who, g, dt) {
-      this.shot = true; const z0 = who ? who.z : 0, sz = Math.sign(z0 || 1), mid = who ? [(p[0] + who.x) / 2, 0.7, (p[2] + who.z) / 2] : [p[0], 0.5, p[2]];
-      const A = [ // from the glass behind the net, low by the boards, over the bar, from inside the net
-        () => this.go([s * 31.2, 3.4, -sz * 3.4], [M.lerp(p[0], s * 25, 0.35), 0.6, p[2] * 0.7], 38, 6, dt),
+      this.shot = true; const z0 = who ? who.z : 0, sz = Math.sign(z0 || 1), far = who ? H(p[0] - who.x, p[2] - who.z) : 0, w = Math.min(0.5, 1.3 / (far || 1)), mid = who ? [who.x + (p[0] - who.x) * w, 0.7, who.z + (p[2] - who.z) * w] : [p[0], 0.5, p[2]];
+      const A = [ // over the glass from the far side, low by the boards, over the bar, from inside the net, by the circle, at the goalie's feet
+        () => this.go([s * 13, 5.8, -sz * 15.2], [M.lerp(p[0], s * 25.5, 0.45), 0.5, p[2] * 0.6], 36, 6, dt),
         () => this.go([s * 22.5, 1.1, sz * 10.8 * (Math.abs(z0) > 7 ? -1 : 1)], [M.lerp(p[0], s * 25, 0.3), 0.75, p[2] * 0.8], 30, 5, dt),
         () => this.go([s * 26.2, 6.2, 0.4 * sz], [M.lerp(p[0], s * 25.4, 0.55), 0, p[2] * 0.7], 46, 5, dt),
         () => this.go([s * 28.05, 0.62, -0.30 * sz], [M.lerp(p[0], s * 22, 0.2), 0.75, p[2]], 62, 6, dt),
         () => this.go([s * 18, 1.5, z0 * 0.5 + sz * 5.5], [mid[0], mid[1], mid[2]], 28, 5, dt),
-      ]; A[n % A.length](); this.focus = n === 0 || n === 2 ? 0 : H(this.p.x - p[0], this.p.y - p[1], this.p.z - p[2]);
+        () => this.go([mid[0] - s * 6.4, 0.95, mid[2] - sz * 2.4], [mid[0], 0.62, mid[2]], 30, 4, dt),
+      ]; A[n % A.length](); const sharp = n === 4 || n === 5 ? mid : p; this.focus = n === 0 || n === 2 ? 0 : H(this.p.x - sharp[0], this.p.y - sharp[1], this.p.z - sharp[2]);
     }
     /** The title and the breaks: long slow looks round a live arena. */
     tour(t, puck, men, dt) {
