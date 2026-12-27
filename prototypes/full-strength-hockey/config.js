@@ -75,7 +75,28 @@ window.CONFIG = {
   goalieError: { value: 0.055, min: 0, max: 0.3, step: 0.005 },     // metres he misreads a shot by
   goalieDepth: { value: 1.45, min: 0.3, max: 3, step: 0.05 },       // how far out he challenges
 
+  // ---- cameras (metres, degrees)
+  camHeight: { value: 12.2, min: 6, max: 20, step: 0.2 },           // broadcast: up in the stands
+  camBack: { value: 29, min: 20, max: 42, step: 0.5 },
+  camZoom: { value: 25, min: 14, max: 45, step: 0.5 },
+  camLag: { value: 2.6, min: 0.5, max: 8, step: 0.1 },              // how fast it follows
+  endHeight: { value: 7.6, min: 3, max: 16, step: 0.2 },            // end to end: behind your team
+  endBack: { value: 12, min: 6, max: 20, step: 0.5 },
+  endZoom: { value: 40, min: 25, max: 65, step: 1 },
+  chaseHeight: { value: 2.3, min: 1.4, max: 5, step: 0.1 },         // over the shoulder
+  chaseBack: { value: 4.0, min: 2, max: 8, step: 0.1 },
+  chaseZoom: { value: 52, min: 35, max: 80, step: 1 },
+  helmetZoom: { value: 74, min: 50, max: 100, step: 1 },            // from inside the helmet
+  replaySpeed: { value: 0.42, min: 0.1, max: 1, step: 0.02 },
+
   // ---- the look
-  exposure: { value: 1.0, min: 0.4, max: 2, step: 0.05 },
-  snow: { value: 1, min: 0, max: 2, step: 0.1 },
+  exposure: { value: 1.3, min: 0.4, max: 2.4, step: 0.05 },
+  snow: { value: 1, min: 0, max: 2, step: 0.1 },                    // thrown by blades
+  cuts: { value: 1, min: 0, max: 2, step: 0.1 },                    // how clearly blade marks show
+  sightCone: { value: 0.5, min: 0, max: 1, step: 0.05 },            // the wedge that shows where your man is looking
+
+  // ---- sound
+  crowdVolume: { value: 0.8, min: 0, max: 1.5, step: 0.05 },
+  iceVolume: { value: 1.0, min: 0, max: 1.5, step: 0.05 },
+  musicVolume: { value: 0.55, min: 0, max: 1.5, step: 0.05 },
 };

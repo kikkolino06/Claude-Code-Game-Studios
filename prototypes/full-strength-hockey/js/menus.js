@@ -1,0 +1,49 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: Is a match more fun when what a player can do depends on where their head is looking?
+// Date: 2026-12-27
+'use strict';
+// What the person chose, kept on this computer, and the screens it is chosen on.
+(function (F) {
+  const { M } = F, esc = F.esc, KEEP = 'fsh-settings';
+  const START = { home: 0, away: 1, side: 0, goalie: 0, minutes: 5, level: 1, playoff: false, camera: 'side', quality: 'auto', guides: true, injuries: true, replays: true, sound: 0.8, crowd: 0.8, music: 0.6, games: 0 };
+  F.Settings = class {
+    constructor() { this.v = Object.assign({}, START); try { Object.assign(this.v, JSON.parse(localStorage.getItem(KEEP) || '{}')); } catch (e) { /* the first visit, or a page that may not keep things */ } const n = F.TEAMS.length; this.v.home = M.clamp(this.v.home | 0, 0, n - 1); this.v.away = M.clamp(this.v.away | 0, 0, n - 1); if (this.v.home === this.v.away) this.v.away = (this.v.home + 1) % n; }
+    save() { try { localStorage.setItem(KEEP, JSON.stringify(this.v)); } catch (e) { /* not kept */ } }
+    pick(k, d) {
+      const v = this.v, n = F.TEAMS.length, turn = (l, x) => l[(l.indexOf(x) + d + l.length) % l.length];
+      if (k === 'home' || k === 'away') { const o = k === 'home' ? 'away' : 'home'; do v[k] = (v[k] + d + n) % n; while (v[k] === v[o]); } else if (CHOICE[k]) { const l = CHOICE[k].map(c => c[0]); v[k] = turn(l, l.includes(v[k]) ? v[k] : l[0]); } else if (typeof v[k] === 'boolean') v[k] = !v[k]; this.save();
+    }
+    say(k) { const c = CHOICE[k]; if (c) { const f = c.find(q => q[0] === this.v[k]) || c[0]; return f[1]; } return this.v[k] ? 'On' : 'Off'; }
+  };
+  const CHOICE = {
+    side: [[0, 'Home'], [1, 'Away']], minutes: [[2, '2 minutes'], [5, '5 minutes'], [10, '10 minutes'], [20, '20 minutes']], level: [[0, 'Pond'], [1, 'Club'], [2, 'Pro'], [3, 'Elite']], camera: [['side', 'Broadcast'], ['end', 'End to end'], ['chase', 'Over the shoulder'], ['eyes', 'Helmet']], quality: [['auto', 'Automatic'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']],
+    sound: [0, 0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v ? Math.round(v * 100) + '%' : 'Off']), crowd: [0, 0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v ? Math.round(v * 100) + '%' : 'Off']), music: [0, 0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v ? Math.round(v * 100) + '%' : 'Off']),
+  };
+  const btn = (act, text, o = '') => `<button data-act="${act}" ${o}>${text}</button>`;
+  const row = (S, k, name, note) => `<button class="row" data-act="pick:${k}" data-pick><span>${name}${note ? `<small>${note}</small>` : ''}</span><b><i>&#8249;</i>${esc(S.say(k))}<i>&#8250;</i></b></button>`;
+  const key = s => `<kbd>${s}</kbd>`;
+  const meter = (n, v) => `<div class="mt"><span>${n}</span><i><b style="width:${Math.round(v * 100)}%"></b></i></div>`;
+
+  F.SCREENS = {
+    title: S => `<div class="mark"><h1><span>Full Strength</span><b>Hockey</b></h1><p>Where he looks is what he can do.</p></div>
+      <nav>${btn('go:setup', 'Play a match', 'data-first')}${btn('go:two', 'Two players, one computer')}${btn('go:shootout', 'Shootout')}${btn('go:watch', 'Watch a match')}${btn('go:studio', 'Mask studio and club')}${btn('go:how', 'How to play')}${btn('go:settings', 'Settings')}</nav>
+      <footer>${key('W')}${key('A')}${key('S')}${key('D')} skate <em></em> mouse aims <em></em> left button shoots <em></em> right button passes <em></em> ${key('Q')} lift your head <em></em> ${key('P')} pause <em></em> ${key('M')} mute</footer>`,
+    setup: (S, o) => {
+      const club = k => { const T = F.TEAMS[S.v[k]], kit = k === 'home' ? T.home : T.away, r = T.rating; return `<button class="club" data-act="pick:${k}" data-pick style="--c:${F.strong(kit)};--d:${kit.trim}"><small>${k === 'home' ? 'Home' : 'Away'}</small><img src="${F.crestURL(T, kit, 256)}" alt=""><em>${esc(T.city)}</em><b><i>&#8249;</i> ${esc(T.name)} <i>&#8250;</i></b>${meter('Attack', r.attack)}${meter('Defence', r.defence)}${meter('Goal', r.goal)}</button>`; };
+      const mine = F.TEAMS[S.v[S.v.side ? 'away' : 'home']], g = mine.G[S.v.goalie] || mine.G[0], title = { setup: 'Set up the match', two: 'Two players', shootout: 'Shootout', watch: 'Watch a match' }[o.kind];
+      return `<div class="panel wide"><h2>${title}</h2><div class="clubs">${club('home')}<div class="vs">at</div>${club('away')}</div><div class="rows">
+        ${o.kind === 'setup' || o.kind === 'shootout' ? row(S, 'side', 'You play for') + `<button class="row" data-act="pick:goalie" data-pick><span>Your goalie<small>${g.style === 'acro' ? 'Acrobat: long splits, dives and second efforts' : 'Quiet: square, early and hard to move'}</small></span><b><i>&#8249;</i>${g.num} ${esc(F.shortName(g))}<i>&#8250;</i></b></button>` : ''}
+        ${o.kind === 'setup' || o.kind === 'shootout' ? row(S, 'level', 'Opponent') : ''}${o.kind !== 'shootout' ? row(S, 'minutes', 'Period length') + row(S, 'playoff', 'Playoff overtime', S.v.playoff ? 'Five skaters a side until somebody scores' : 'Three on three, then a shootout') + row(S, 'injuries', 'Injuries') : ''}${row(S, 'camera', 'Camera', o.kind === 'two' ? 'Shared by both of you' : 'V changes it while you play')}</div>
+        <div class="foot">${btn('start:' + o.kind, 'Drop the puck', 'class="hot" data-first')}${btn('back', 'Back')}</div></div>`;
+    },
+    settings: (S, o) => `<div class="panel"><h2>Settings</h2><div class="rows">${row(S, 'quality', 'Picture quality', o.level ? 'Now: ' + o.level : '')}${row(S, 'camera', 'Camera')}${row(S, 'guides', 'Marks on the ice', 'Your ring, where your man looks, who is coming')}${row(S, 'replays', 'Replays')}${row(S, 'injuries', 'Injuries', 'From the next match on')}${row(S, 'sound', 'Volume')}${row(S, 'crowd', 'Crowd')}${row(S, 'music', 'Organ')}</div><div class="foot">${btn('back', 'Done', 'class="hot" data-first')}${btn('full', 'Full screen')}</div></div>`,
+    how: (S, o) => `<div class="panel wide"><h2>How to play</h2><div class="scroll two"><section><h3>His head decides</h3><p>Your man looks where you point. The bright wedge on the ice is what he sees.</p><p><b>Passes</b> to a team-mate he is looking at go tape to tape. Blind ones wander.</p><p><b>Hits</b> he saw coming he can lean into. Hits he never saw put him down, and can hurt him.</p><p><b>Fancy hands</b> pull his eyes down to the puck. ${key('Q')} lifts his head and looks for the man nobody warned you about.</p><p><b>Goalies</b> need to see the puck too: a body in front makes them late.</p><h3>Two on one computer</h3><p>Left hand side: ${key('W')}${key('A')}${key('S')}${key('D')} skate, ${key('F')} shoot, ${key('G')} pass, ${key('Space')} check, ${key('E')} lift, ${key('T')} block, ${key('Q')} head up, ${key('Left Shift')} hustle.</p><p>Right hand side: arrows skate, ${key('K')} shoot, ${key('L')} pass, ${key(';')} check, ${key('O')} lift, ${key('I')} block, ${key('U')} head up, ${key('Right Shift')} hustle. Gamepads work for either.</p></section>
+      <section><table class="keys">${[['W A S D', 'Skate'], ['Mouse', 'Look and aim; on the net it picks the corner'], ['Left button', 'Tap: snap shot. Hold: wrist shot. Keep holding: slap shot. No puck: poke, or one-time a pass on its way'], ['Right button', 'Pass. Hold to lift it over a stick. No puck: change skater'], ['Space', 'Shoulder check. With the puck: shield it'], ['Q', 'Head up: look around, brace, see who is coming'], ['Left Shift', 'Skate hard; costs legs'], ['E', 'Lift his stick. With the puck: saucer pass'], ['F', 'Go down to block. With the puck: clear or dump it in'], ['C', 'Skate backwards, or stop'], ['R', 'Line change'], ['G', 'Pull the goalie, or send him back'], ['V', 'Camera'], ['P, Esc', 'Pause'], ['M', 'Mute']].map(k => `<tr><th>${k[0]}</th><td>${k[1]}</td></tr>`).join('')}</table></section></div><div class="foot">${btn('back', 'Got it', 'class="hot" data-first')}</div></div>`,
+    pause: () => `<div class="panel slim"><h2>Time out</h2><nav>${btn('resume', 'Play on', 'data-first')}${btn('go:how', 'How to play')}${btn('go:settings', 'Settings')}${btn('again', 'Start over')}${btn('quit', 'Leave the match')}</nav></div>`,
+    rest: (S, o) => `<div class="panel wide low"><h2>${o.title}</h2>${o.hud.score(o.W)}<div class="cols">${o.hud.table(o.W)}<div class="goals"><h3>Goals</h3>${F.goalList(o.W)}${F.hurtList(o.W)}</div></div><div class="foot">${btn('next', o.next, 'class="hot" data-first')}</div></div>`,
+    over: (S, o) => { const W = o.W, st = W.stars(); return `<div class="panel wide low"><h2>${o.title}</h2>${o.hud.score(W)}<div class="stars">${st.map((p, i) => { const T = F.TEAMS[W.club[p.team]], k = p.team ? T.away : T.home, g = p.goalie; return `<div style="--c:${F.strong(k)}"><small>${['First', 'Second', 'Third'][i]} star</small><b>${p.info.num} ${esc(F.shortName(p.info))}</b><span>${g ? `${p.stats.saves} saves on ${p.stats.shots}` : `${p.stats.g} G &nbsp; ${p.stats.a} A &nbsp; ${p.stats.sog} shots`}</span></div>`; }).join('')}</div><div class="cols">${o.hud.table(W)}<div class="goals"><h3>Goals</h3>${F.goalList(W)}${F.hurtList(W)}</div></div><div class="foot">${btn('again', 'Play again', 'class="hot" data-first')}${btn('quit', 'Main menu')}</div></div>`; },
+  };
+  const PER = ['', '1st', '2nd', '3rd', 'OT'];
+  F.goalList = W => { const l = W.log.filter(n => n.kind === 'goal'); return l.length ? `<ul>${l.map(n => `<li><s>${PER[Math.min(4, n.period || 1)]} ${F.clockText(n.clock || 0)}</s> <b>${F.TEAMS[W.club[n.team]].id}</b> ${n.who ? esc(F.shortName(n.who.info)) : ''}${n.as && n.as.length ? ` <i>(${n.as.map(a => esc(F.shortName(a.info))).join(', ')})</i>` : ''}</li>`).join('')}</ul>` : '<p>None yet.</p>'; };
+  F.hurtList = W => { const l = W.log.filter(n => n.kind === 'injury' && n.out); return l.length ? `<h3>Hurt</h3><ul>${l.map(n => `<li><b>${F.TEAMS[W.club[n.team]].id}</b> ${esc(F.shortName(n.who.info))} <i>${esc(n.text)}</i></li>`).join('')}</ul>` : ''; };
+})(globalThis.FSH);

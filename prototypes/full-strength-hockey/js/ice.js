@@ -17,7 +17,7 @@
       const g = (this.geo = new T3.BufferGeometry()); this.p = new Float32Array(this.cap * 12); this.c = new Float32Array(this.cap * 16); const ix = new Uint16Array(this.cap * 6);
       for (let i = 0; i < this.cap; i++) ix.set([0, 1, 2, 2, 1, 3].map(k => k + i * 4), i * 6);
       g.setAttribute('position', new T3.BufferAttribute(this.p, 3).setUsage(T3.DynamicDrawUsage)); g.setAttribute('ink', new T3.BufferAttribute(this.c, 4).setUsage(T3.DynamicDrawUsage)); g.setIndex(new T3.BufferAttribute(ix, 1));
-      const mat = (this.mat = new T3.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneFactor,
+      const mat = (this.mat = new T3.ShaderMaterial({ transparent: true, side: T3.DoubleSide, depthTest: false, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneFactor,
         vertexShader: 'attribute vec4 ink; varying vec4 v; void main(){ v = ink; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
         fragmentShader: 'varying vec4 v; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); } void main(){ float e = 1.-abs(v.z); e = v.w > .5 ? smoothstep(0.,.7,e)*(.35+.65*h(floor(gl_FragCoord.xy))) : smoothstep(0.,.6,e); gl_FragColor = vec4(v.x*e, v.y*e, 0., 1.); }' }));
       this.mesh = new T3.Mesh(g, mat); this.mesh.frustumCulled = false; this.scene.add(this.mesh);
@@ -53,7 +53,7 @@
       const p = this.last.get(id); if (!on) { this.last.delete(id); return; }
       if (!p) { this.last.set(id, [x, z]); return; }
       const d = Math.hypot(x - p[0], z - p[1]); if (d > 2) { p[0] = x; p[1] = z; return; } if (d < 0.10) return;
-      if (side > 0.25) this.line(p[0], p[1], x, z, 0.07 + 0.22 * side, 0.18 * k, 0.40 * k * side, 1); else this.line(p[0], p[1], x, z, 0.013, 0.42 * k, 0);
+      if (side > 0.25) this.line(p[0], p[1], x, z, 0.07 + 0.22 * side, 0.26 * k, 0.55 * k * side, 1); else this.line(p[0], p[1], x, z, 0.015, 0.50 * k, 0.03);
       p[0] = x; p[1] = z;
     }
     step(dt) { this.age += dt; if (this.age > 5) { this.age = 0; this.fade.visible = true; } }
@@ -71,7 +71,7 @@
   }
 
   const SHAPES = `
-    varying vec3 vW; uniform sampler2D tMarks, tArt, tMirror, tGrain; uniform mat4 uMirror; uniform vec3 uAmb, uFlash; uniform float uGloss, uTime; uniform vec4 uGoal; uniform vec4 uArt[7], uCell[7];
+    varying vec3 vW; uniform sampler2D tMarks, tArt, tMirror, tGrain; uniform mat4 uMirror; uniform vec3 uAmb, uFlash; uniform float uGloss, uTime, uCuts; uniform vec4 uGoal; uniform vec4 uArt[7], uCell[7];
     float w1(float d, float px){ return 1.-smoothstep(-px, px, d); }             // inside a shape, one pixel soft
     float bar(float x, float a, float px){ return w1(abs(x)-a, px); }
     /** Paint at p (metres): colour, and how much of it. */
@@ -104,7 +104,7 @@
       for (let i = 0; i < 260; i++) { const r2 = rand.range(8, 90), px = rand.range(0, 1024), py = rand.range(0, 1024), gr = x.createRadialGradient(px, py, 0, px, py, r2), v = Math.floor(rand.range(4, 22)); gr.addColorStop(0, `rgb(0,${v},0)`); gr.addColorStop(1, 'rgb(0,0,0)'); x.fillStyle = gr; for (const ox of [-1024, 0, 1024]) for (const oy of [-1024, 0, 1024]) { x.setTransform(1, 0, 0, 1, ox, oy); x.fillRect(px - r2, py - r2, r2 * 2, r2 * 2); } }
       for (let i = 0; i < 520; i++) { const px = rand.range(0, 1024), py = rand.range(0, 1024), a = rand.range(0, 6.28), len = rand.range(60, 460), b = rand.range(-0.8, 0.8); x.strokeStyle = `rgba(${Math.floor(rand.range(40, 190))},0,0,1)`; x.lineWidth = rand.range(0.6, 1.6); for (const ox of [-1024, 0, 1024]) for (const oy of [-1024, 0, 1024]) { x.setTransform(1, 0, 0, 1, ox, oy); x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * len / 2 - Math.sin(a) * len * b * 0.3, py + Math.sin(a) * len / 2 + Math.cos(a) * len * b * 0.3, px + Math.cos(a) * len, py + Math.sin(a) * len); x.stroke(); } }
       const grain = L.tex(c, { repeat: true });
-      this.u = { tMarks: { value: this.marks.rt.texture }, tMirror: { value: this.mirror.rt.texture }, tGrain: { value: grain }, tArt: { value: null }, uMirror: { value: this.mirror.mat }, uAmb: { value: new T3.Color(0.50, 0.535, 0.56) }, uFlash: { value: new T3.Color(0, 0, 0) }, uGloss: { value: this.on ? 1 : 0 }, uTime: { value: 0 }, uGoal: { value: new T3.Vector4() }, uArt: { value: Array.from({ length: 7 }, () => new T3.Vector4(99, 0, 1, 1)) }, uCell: { value: Array.from({ length: 7 }, () => new T3.Vector4()) } };
+      this.u = { tMarks: { value: this.marks.rt.texture }, tMirror: { value: this.mirror.rt.texture }, tGrain: { value: grain }, tArt: { value: null }, uMirror: { value: this.mirror.mat }, uAmb: { value: new T3.Color(0.67, 0.69, 0.71) }, uFlash: { value: new T3.Color(0, 0, 0) }, uGloss: { value: this.on ? 1 : 0 }, uTime: { value: 0 }, uCuts: { value: 1 }, uGoal: { value: new T3.Vector4() }, uArt: { value: Array.from({ length: 7 }, () => new T3.Vector4(99, 0, 1, 1)) }, uCell: { value: Array.from({ length: 7 }, () => new T3.Vector4()) } };
       const m = (this.mat = new T3.MeshLambertMaterial({ color: '#fff' }));
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, this.u);
@@ -112,23 +112,24 @@
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SHAPES).replace('#include <map_fragment>', `
           vec3 view = normalize(cameraPosition - vW); vec2 deep = vW.xz - view.xz/max(view.y,.12)*.016;             // the paint lies under the surface
           vec2 fw = fwidth(vW.xz); float px = max(.0012, max(fw.x, fw.y)*.62);
-          vec2 mu = vec2((vW.x+${EX.toFixed(1)})/${(EX * 2).toFixed(1)}, (${EZ.toFixed(1)}-vW.z)/${(EZ * 2).toFixed(1)}); vec2 mk = texture2D(tMarks, mu).rg; vec2 gr = texture2D(tGrain, vW.xz/2.7).rg, g2 = texture2D(tGrain, vW.zx/9.1+.37).rg;
-          float near = smoothstep(.030, .004, px), cut = clamp(mk.r*1.1 + gr.r*.34*near + g2.r*.16*smoothstep(.09,.02,px), 0., 1.), snow = clamp(mk.g + gr.g*.6*near, 0., 1.);
-          vec3 base = mix(vec3(.800,.862,.900), vec3(.775,.845,.888), g2.g*4.);
+          vec2 tw = vec2(textureSize(tMarks, 0)); vec2 mu = vec2((vW.x+${EX.toFixed(1)})/${(EX * 2).toFixed(1)}, (${EZ.toFixed(1)}-vW.z)/${(EZ * 2).toFixed(1)}); vec2 mk = texture2D(tMarks, mu, -.6).rg; mk *= 1. + vec2(1.5, .4)*smoothstep(.008, .026, px); /* thin lines would drown in the distance */ vec2 gr = texture2D(tGrain, vW.xz/2.7).rg, g2 = texture2D(tGrain, vW.zx/9.1+.37).rg;
+          float near = smoothstep(.030, .004, px), cut = clamp(mk.r*1.35*uCuts + gr.r*.30*near + g2.r*.16*smoothstep(.09,.02,px), 0., 1.), snow = clamp(mk.g + gr.g*.6*near, 0., 1.);
+          vec2 rim = vec2(1./tw.x, -1./tw.y)*.7; float relief = (mk.r - texture2D(tMarks, mu + rim).r)*smoothstep(.012, .003, px)*uCuts; // up close a groove has a bright and a dark side
+          vec3 base = mix(vec3(.655,.735,.790), vec3(.620,.705,.765), g2.g*4.);
           vec4 ink = lines(deep, px*1.15);
           for (int i = 0; i < 7; i++) { vec4 a = uArt[i]; vec2 q = (deep-a.xy)/a.zw; if (abs(q.x) < .5 && abs(q.y) < .5) { vec4 t = textureGrad(tArt, uCell[i].xy + (vec2(q.x,-q.y)+.5)*uCell[i].zw, dFdx(vW.xz)*vec2(1.,-1.)/a.zw*uCell[i].zw, dFdy(vW.xz)*vec2(1.,-1.)/a.zw*uCell[i].zw); if (ink.a < .99) ink = vec4(mix(t.rgb/max(t.a,.001), ink.rgb, ink.a), max(ink.a, t.a*.92)); } }
           base = mix(base, ink.rgb*vec3(.93,.97,1.), ink.a*.93);
-          base = mix(base, vec3(.90,.935,.955), cut*.42); base = mix(base, vec3(.93,.955,.97), snow*.80);
-          diffuseColor.rgb = base;`).replace('#include <envmap_fragment>', `
+          base = mix(base, vec3(.955,.975,.990), cut*.80); base *= 1.-clamp(relief, 0., 1.)*.55; base = mix(base, vec3(.965,.980,.992), snow*.90);
+          diffuseColor.rgb = base;`).replace('#include <lights_fragment_maps>', '/* its own ambient light below */').replace('#include <envmap_fragment>', `
           { float edge = min(13.0-abs(vW.z), 30.5-abs(vW.x)); vec3 amb = uAmb*(.90+.10*smoothstep(-1.,5.,edge));
             outgoingLight += diffuseColor.rgb*(amb + uFlash);
             float gd = length(vW.xz-uGoal.xy); outgoingLight += diffuseColor.rgb*vec3(1.,.05,.03)*uGoal.z*exp(-gd*gd/14.);
             if (uGloss > 0.) {
               vec4 s = uMirror*vec4(vW, 1.); vec2 suv = s.xy/s.w; float c = clamp(view.y, 0., 1.), fr = .030 + .97*pow(1.-c, 5.), dist = length(cameraPosition-vW);
               vec2 wob = (vec2(gr.r, g2.r)-.12)*.012*near + (vec2(gr.g, g2.g)-.03)*.10*min(1., 3./dist);
-              float blur = 1.1 + 2.2*(snow+cut*.5) + 1.2*(1.-near); vec3 r = vec3(0.); float tw = 0.;
-              for (int i = 0; i < 6; i++) { float o = float(i)/5., wt = 1.-.75*o; r += min(textureLod(tMirror, suv + wob + vec2(0., (o-.25)*.030*(1.+blur*.3)), blur+o*1.6).rgb, vec3(6.))*wt; tw += wt; }
-              r /= tw; float k = min(1., fr*1.55 + .030)*(1.-.75*snow)*(1.-.30*cut);
+              float blur = 1.1 + 2.2*(snow+cut*.5) + 1.2*(1.-near); vec3 r = vec3(0.); float tq = 0.;
+              for (int i = 0; i < 6; i++) { float o = float(i)/5., wt = 1.-.75*o; r += min(textureLod(tMirror, suv + wob + vec2(0., (o-.25)*.030*(1.+blur*.3)), blur+o*1.6).rgb, vec3(6.))*wt; tq += wt; }
+              r /= tq; float k = min(1., fr*1.9 + .035)*(1.-.75*snow)*(1.-.30*cut);
               outgoingLight = outgoingLight*(1.-k*.75) + r*k;
             }
           }`);
@@ -150,13 +151,13 @@
     }
     /** After each step: blades cut, stops scrape. */
     cut(film, dt) {
-      const m = this.marks, f = film.now, A = F.A, S = F.S; m.step(dt); if (film.count < 2 || film.last.cut !== f.cut) { m.last.clear(); return; }
+      const m = this.marks, f = film.now, A = F.A, S = F.S; m.step(dt); this.u.uCuts.value = F.tune.cuts; if (film.count < 2 || film.last.cut !== f.cut) { m.last.clear(); return; }
       for (let i = 0; i < f.n; i++) {
         const o = i * A.N, d = f.data, h = d[o + 2], c = Math.cos(h), s = Math.sin(h), p = f.who[i], sp = Math.hypot(p.vx, p.vz), down = p.down && p.down.k > 0.3;
         for (let q = 0; q < 2; q++) {
           const a = o + A.SPEC + (q ? S.AR : S.AL), y = d[a + 1], bx = d[a], bz = d[a + 2], yaw = h + d[o + A.SPEC + (q ? S.FR : S.FL)], x = d[o] + c * bx + s * bz, z = d[o + 1] - s * bx + c * bz;
           const off = sp > 0.8 ? Math.abs(Math.sin(Math.atan2(p.vx, p.vz) - yaw)) : 0; // blade across the motion scrapes
-          m.blade(f.key[i] * 2 + q, x, z, !down && y < 0.215, p.stop && Math.abs(p.stop) > 0.3 ? off : off > 0.75 ? (off - 0.6) * 0.8 : 0, 1);
+          m.blade(f.key[i] * 2 + q, x, z, !down && y < 0.215, p.stop && Math.abs(p.stop) > 0.3 ? off : off > 0.75 ? (off - 0.6) * 0.8 : 0, 0.75 + 0.35 * Math.abs(p.cross || 0) + 0.3 * (p.drive || 0));
         }
       }
     }

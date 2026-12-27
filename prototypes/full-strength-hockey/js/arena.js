@@ -26,14 +26,14 @@
     const p = [], n = [], c = [], ix = [], col = new T3.Color();
     for (let j = 0; j + 1 < profile.length; j++) {
       const [d0, y0, c0] = profile[j], [d1, y1] = profile[j + 1], l = H(d1 - d0, y1 - y0) || 1, nd = -(y1 - y0) / l, ny = (d1 - d0) / l, base = p.length / 3; col.set(c0);
-      stops.forEach((s, i) => { const [x0, z0, nx, nz] = along(s, d0), [x1, z1] = along(s, d1); p.push(x0, y0, z0, x1, y1, z1); n.push(nx * nd, ny, nz * nd, nx * nd, ny, nz * nd); c.push(col.r, col.g, col.b, col.r, col.g, col.b); if (i) { const k = base + i * 2; ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } });
+      stops.forEach((s, i) => { const [x0, z0, nx, nz] = along(s, d0), [x1, z1] = along(s, d1); p.push(x0, y0, z0, x1, y1, z1); n.push(nx * nd, ny, nz * nd, nx * nd, ny, nz * nd); c.push(col.r, col.g, col.b, col.r, col.g, col.b); if (i) { const k = base + i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } });
     }
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T3.Float32BufferAttribute(c, 3)); g.setIndex(ix); return g;
   }
   /** Many pictures on the boards in one mesh: [s centre, width, y0, y1, cell]. */
   function posters(list, d) {
     const p = [], n = [], u = [], ix = [];
-    for (const [s, w, y0, y1, [cu, cv, cw, ch]] of list) { const N = 8, b = p.length / 3; for (let i = 0; i <= N; i++) { const [x, z, nx, nz] = along(s + (i / N - 0.5) * w, d); p.push(x, y0, z, x, y1, z); n.push(-nx, 0, -nz, -nx, 0, -nz); u.push(cu + cw * (1 - i / N), cv, cu + cw * (1 - i / N), cv + ch); if (i) { const k = b + i * 2; ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } } }
+    for (const [s, w, y0, y1, [cu, cv, cw, ch]] of list) { const N = 16, b = p.length / 3; for (let i = 0; i <= N; i++) { const [x, z, nx, nz] = along(s + (i / N - 0.5) * w, d); p.push(x, y0, z, x, y1, z); n.push(-nx, 0, -nz, -nx, 0, -nz); u.push(cu + cw * (1 - i / N), cv, cu + cw * (1 - i / N), cv + ch); if (i) { const k = b + i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } } }
     const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T3.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T3.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g;
   }
 
@@ -101,7 +101,7 @@
   const CROWD_F = `
     uniform sampler2D tBody, tMask, tHead; varying vec2 vU; varying vec3 vTint, vLight; varying float vHead;
     void main(){
-      vec4 c; if (vHead < .5) { c = texture2D(tBody, vU); float m = texture2D(tMask, vU).r; float l = dot(c.rgb, vec3(.33)); c.rgb = mix(c.rgb, vTint*(l*2.1), m); } else c = texture2D(tHead, vU);
+      vec4 c; if (vHead < .5) { c = texture2D(tBody, vU); float m = texture2D(tMask, vU).r; float l = dot(c.rgb, vec3(.33)); c.rgb = mix(c.rgb, vTint*(l*1.9), m); } else c = texture2D(tHead, vU);
       if (c.a < .5) discard; gl_FragColor = vec4(c.rgb*vLight, 1.);
     }`;
 
@@ -111,25 +111,25 @@
       const add = (geo, mat, main) => { const m = new T3.Mesh(geo, mat); m.matrixAutoUpdate = false; if (main) m.layers.set(MAIN); scene.add(m); return m; };
       this.add = add;
       // light: one strong bank of lamps that casts shadows, everything else from the building's picture
-      const sun = (this.sun = new T3.DirectionalLight('#fff9f0', 1.75)); sun.position.set(6, 34, 11); sun.target.position.set(0, 0, 0); sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow / 2); const c = sun.shadow.camera; c.left = -32; c.right = 32; c.top = 15.5; c.bottom = -15.5; c.near = 8; c.far = 60; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.6; sun.shadow.intensity = 0.80; c.up.set(0, 0, -1); scene.add(sun, sun.target);
+      const sun = (this.sun = new T3.DirectionalLight('#fff9f0', 2.1)); sun.position.set(6, 34, 11); sun.target.position.set(0, 0, 0); sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow / 2); const c = sun.shadow.camera; c.left = -32; c.right = 32; c.top = 15.5; c.bottom = -15.5; c.near = 8; c.far = 60; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.018; sun.shadow.radius = 2.6; sun.shadow.intensity = 0.80; c.up.set(0, 0, -1); scene.add(sun, sun.target);
       // boards
       const plastic = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, envMapIntensity: 0.85 });
       plastic.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; float hh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*45758.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x), mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x), f.y); }').replace('#include <color_fragment>', '#include <color_fragment>\n{ float s = vP.x+vP.z*1.31, k = smoothstep(.62,.95, ns(vec2(s*2.3, vP.y*9.)))*.28*smoothstep(1.05,.1,vP.y) + smoothstep(.80,.97, ns(vec2(s*14., vP.y*40.)))*.30*smoothstep(.9,.2,vP.y); diffuseColor.rgb *= 1.-k; }'); };
       this.cap = '#17375e'; this.boardMat = plastic; this.boards = add(this.boardGeo(), plastic);
       this.lines = add(posters([], 0), new T3.MeshBasicMaterial()); this.lines.visible = false;
       const ads = adSheet(), spots = []; let n = 0;
-      for (const near of [1, 0]) for (const x of [-19.2, -14.0, -5.0, 0, 5.0, 14.0, 19.2]) spots.push([atX(x, near), x === 0 ? 4.0 : 4.5, 0.27, 0.95, adCell((n++ * 5 + (near ? 0 : 2)) % ADS.length)]);
+      for (const near of [1, 0]) for (const x of [-16.6, -11.1, -4.05, 4.05, 11.1, 16.6]) spots.push([atX(x, near), 4.9, 0.27, 0.95, adCell((n++ * 5 + (near ? 0 : 2)) % ADS.length)]);
       const c0 = SX, laps = [c0, c0 + ARC + SZ, c0 * 2 + ARC * 2 + SZ, c0 * 2 + ARC * 3 + SZ * 2]; for (const s of laps) for (const k of [0.27, 0.73]) spots.push([s + ARC * k, 4.6, 0.27, 0.95, adCell((n++ * 5 + 1) % ADS.length)]); for (const s of [c0 + ARC, c0 * 2 + ARC * 3 + SZ]) spots.push([s + SZ / 2, 4.6, 0.27, 0.95, adCell((n++ * 5 + 3) % ADS.length)]);
-      add(posters(spots, -0.004), new T3.MeshStandardMaterial({ map: ads, roughness: 0.30, envMapIntensity: 0.8 }));
+      add(posters(spots, -0.012), new T3.MeshStandardMaterial({ map: ads, roughness: 0.30, envMapIntensity: 0.8 }));
       // the lines go on up the boards
-      const paint = (x, w, col) => { const l = []; for (const near of [1, 0]) l.push([atX(x, near), w, 0.0, 1.03, [0, 0, 1, 1]]); add(posters(l, -0.006), new T3.MeshStandardMaterial({ color: col, roughness: 0.34, envMapIntensity: 0.8 })); };
+      const paint = (x, w, col) => { const l = []; for (const near of [1, 0]) l.push([atX(x, near), w, 0.0, 1.03, [0, 0, 1, 1]]); add(posters(l, -0.005), new T3.MeshStandardMaterial({ color: col, roughness: 0.34, envMapIntensity: 0.8 })); };
       for (const s of [-1, 1]) paint(s * 7.7725, 0.3048, '#0d3f9c'); paint(0, 0.3048, '#b01020');
       // glass: only its shine and its edges can be seen
       const bench = s => { const [x, z] = along(s); return z < -K.W + 0.05 && Math.abs(x) > 1.2 && Math.abs(x) < 9.6; }, stops = []; for (let i = 0; i + 1 < bend.length; i++) stops.push([bend[i], bend[i + 1]]);
       const gp = [], gn = [], gi = [], seams = [], tops = [];
       for (const [a, b] of stops) { if (bench((a + b) / 2)) continue; const [x0, z0, nx, nz] = along(a, 0.05), [x1, z1] = along(b, 0.05), top = K.glass((x0 + x1) / 2), k = gp.length / 3; gp.push(x0, K.BOARD, z0, x1, K.BOARD, z1, x0, top, z0, x1, top, z1); for (let i = 0; i < 4; i++) gn.push(-nx, 0, -nz); gi.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); if (Math.round(a * 10) % 1 === 0) seams.push([x0, z0, Math.max(top, 0), Math.atan2(nx, nz)]); tops.push([x0, z0, x1, z1, top]); }
       const gg = new T3.BufferGeometry(); gg.setAttribute('position', new T3.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new T3.Float32BufferAttribute(gn, 3)); gg.setIndex(gi);
-      this.glass = add(gg, new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.07, transparent: true, opacity: 0.075, side: T3.DoubleSide, envMapIntensity: 0.5, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), true); this.glass.renderOrder = 6;
+      this.glass = add(gg, new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.07, transparent: true, opacity: 0.05, side: T3.DoubleSide, envMapIntensity: q.post ? 0.45 : 0.06, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), true); this.glass.renderOrder = 6;
       const box = new T3.BoxGeometry(1, 1, 1), edge = new T3.MeshStandardMaterial({ color: '#b9cbd2', roughness: 0.25, transparent: true, opacity: 0.42, depthWrite: false }), many = (geo, mat, list, main) => { const m = new T3.InstancedMesh(geo, mat, list.length), o = new T3.Object3D(); list.forEach((f, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); f(o); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.matrixAutoUpdate = false; if (main) m.layers.set(MAIN); scene.add(m); return m; };
       this.many = many;
       const e1 = many(box, edge, seams.map(([x, z, top, a]) => o => { o.position.set(x, (K.BOARD + top) / 2, z); o.rotation.y = a; o.scale.set(0.011, top - K.BOARD, 0.014); }), true); e1.renderOrder = 7;
@@ -137,7 +137,7 @@
       // cord for the goals and the high netting at the ends
       const gc = L.canvas(256, 256), gx = gc.getContext('2d'); gx.fillStyle = '#000'; gx.fillRect(0, 0, 256, 256); gx.strokeStyle = '#fff'; gx.lineWidth = 3.4; for (let i = -8; i <= 16; i++) { gx.beginPath(); gx.moveTo(i * 32, 0); gx.lineTo(i * 32 + 256, 256); gx.moveTo(i * 32, 256); gx.lineTo(i * 32 + 256, 0); gx.stroke(); }
       const cord = L.tex(gc, { repeat: true }); this.nets = [-1, 1].map(s => new Net(s, scene, cord)); this.nets = [this.nets[1], this.nets[0]]; // the match keeps the +x net first
-      if (q.crowd > 0.3) { const p = [], u = [], ix = []; for (let e = 0; e < 2; e++) { const s0 = e ? laps[2] - 5 : c0 - 5, len = ARC * 2 + SZ + 10; for (let i = 0; i <= 40; i++) { const [x, z] = along(s0 + len * i / 40, 0.06), [x2, z2] = along(s0 + len * i / 40, 1.2), k = p.length / 3; p.push(x, K.glass(x), z, x2, 11, z2); u.push(i * len / 40 / 0.5, 0, i * len / 40 / 0.5, 15); if (i) ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } } const g2 = new T3.BufferGeometry(); g2.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g2.setAttribute('uv', new T3.Float32BufferAttribute(u, 2)); g2.setIndex(ix); const m = add(g2, new T3.MeshBasicMaterial({ color: '#05070a', alphaMap: cord, transparent: true, opacity: 0.55, side: T3.DoubleSide, depthWrite: false }), true); m.renderOrder = 8; }
+      if (q.crowd > 0.3) { const p = [], u = [], ix = []; for (let e = 0; e < 2; e++) { const s0 = e ? laps[2] - 5 : c0 - 5, len = ARC * 2 + SZ + 10; for (let i = 0; i <= 40; i++) { const [x, z] = along(s0 + len * i / 40, 0.06), [x2, z2] = along(s0 + len * i / 40, 1.2), k = p.length / 3; p.push(x, K.glass(x), z, x2, 11, z2); u.push(i * len / 40 / 0.5, 0, i * len / 40 / 0.5, 15); if (i) ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } } const g2 = new T3.BufferGeometry(); g2.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g2.setAttribute('uv', new T3.Float32BufferAttribute(u, 2)); g2.setIndex(ix); const m = add(g2, new T3.MeshBasicMaterial({ color: '#05070a', alphaMap: cord, transparent: true, opacity: 0.55, side: T3.DoubleSide, depthWrite: false }), true); m.renderOrder = 8; this.high = m; }
       this.stands(q); this.furniture(); this.roof(); this.screens();
     }
     boardGeo() { return band([[0.012, 0, '#e8b81c'], [-0.012, 0.0, '#e8b81c'], [-0.012, 0.20, '#d8a814'], [0, 0.205, '#eef1f3'], [0, 1.03, this.cap], [-0.018, 1.035, this.cap], [-0.018, 1.068, this.cap], [0.10, 1.07, '#30353b'], [0.10, 0, '#30353b']]); }
@@ -169,7 +169,7 @@
       function off0(l, i) { let s = 0; for (let k = 0; k < i; k++) s += l[k]; return s; }
       const quad = new T3.BufferGeometry(); quad.setAttribute('position', new T3.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5, 1, 1, 0.5, 1, 1], 3)); quad.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
       const joints = []; for (const p of F.DATA.models.crowd) for (const [x, y] of p) joints.push(new T3.Vector4(x, y, 0, 0));
-      this.cu = { uPuck: { value: new T3.Vector3() }, uHouse: { value: new T3.Color(0.34, 0.36, 0.42) }, uShow: { value: new T3.Color(0, 0, 0) }, uMood: { value: new T3.Vector4() }, uTime: { value: 0 }, uJoint: { value: joints }, tBody: { value: L.map('crowd_body', { color: true }) }, tMask: { value: L.map('crowd_mask') }, tHead: { value: L.map('crowd_head', { color: true }) } };
+      this.cu = { uPuck: { value: new T3.Vector3() }, uHouse: { value: new T3.Color(0.27, 0.285, 0.33) }, uShow: { value: new T3.Color(0, 0, 0) }, uMood: { value: new T3.Vector4() }, uTime: { value: 0 }, uJoint: { value: joints }, tBody: { value: L.map('crowd_body', { color: true }) }, tMask: { value: L.map('crowd_mask') }, tHead: { value: L.map('crowd_head', { color: true }) } };
       this.crowdMat = new T3.ShaderMaterial({ uniforms: this.cu, vertexShader: CROWD_V, fragmentShader: CROWD_F, side: T3.DoubleSide });
       this.fans = [low, high].map((l, i) => { const g = new T3.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); const seat = new Float32Array(l.length * 4), soul = new Float32Array(l.length * 4), shirt = new Float32Array(l.length * 3); l.forEach((p, k) => { seat.set(p, k * 4); soul.set([Math.floor(rnd() * 6), rnd(), rnd(), rnd()], k * 4); }); g.setAttribute('seat', new T3.InstancedBufferAttribute(seat, 4)); g.setAttribute('soul', new T3.InstancedBufferAttribute(soul, 4)); g.setAttribute('shirt', new T3.InstancedBufferAttribute(shirt, 3)); g.instanceCount = l.length; const m = new T3.Mesh(g, this.crowdMat); m.frustumCulled = false; m.matrixAutoUpdate = false; if (i || q.mirror < 0.4) m.layers.set(MAIN); this.scene.add(m); return m; });
       this.people = low.length + high.length;
@@ -179,18 +179,18 @@
     }
     /** Seat the home crowd in its colours. */
     dress(match) {
-      const h = F.TEAMS[match.club[0]].home, a = F.TEAMS[match.club[1]].away, r = F.stream(77), pal = [h.base, h.base, h.base, h.trim, h.line, a.trim, '#23262b', '#3b4048', '#6c7078', '#8a7f70', '#2a3a55', '#5b2a2a', '#d8d9d6'].map(c => new T3.Color(c));
-      for (const m of this.fans) { const s = m.geometry.attributes.shirt; for (let i = 0; i < s.count; i++) { const q = r(), c = pal[q < 0.52 ? Math.floor(r() * 5) : q < 0.57 ? 5 : 6 + Math.floor(r() * 7)]; s.setXYZ(i, c.r, c.g, c.b); } s.needsUpdate = true; }
+      const h = F.TEAMS[match.club[0]].home, a = F.TEAMS[match.club[1]].away, r = F.stream(77), pal = [h.base, h.base, h.base, L.mix(h.trim, h.base, 0.35), L.mix(h.line, '#8d949c', 0.45), a.trim, '#1b1d21', '#2c3036', '#555960', '#6b6357', '#22304a', '#4a2323', '#a9aaa6'].map(c => new T3.Color(c));
+      for (const m of this.fans) { const s = m.geometry.attributes.shirt; for (let i = 0; i < s.count; i++) { const q = r(), c = pal[q < 0.46 ? Math.floor(r() * 5) : q < 0.51 ? 5 : 6 + Math.floor(r() * 7)], k = r.range(0.7, 1.1); s.setXYZ(i, c.r * k, c.g * k, c.b * k); } s.needsUpdate = true; }
       this.cap = L.lum(h.base) < 0.06 ? L.mix(h.base, h.trim, 0.55) : h.base; this.boards.geometry.dispose(); this.boards.geometry = this.boardGeo(); this.home = h; this.away = a; this.match = match; this.lampCol = new T3.Color(h.trim); this.drawBanners(match);
     }
 
     // ---- benches, penalty boxes, the scorer ---------------------------------------------------------------------------------
     furniture() {
-      const dark = new T3.MeshStandardMaterial({ color: '#1c2026', roughness: 0.8, envMapIntensity: 0.6 }), wood = new T3.MeshStandardMaterial({ color: '#7d8790', roughness: 0.6 }), white = new T3.MeshStandardMaterial({ color: '#dfe3e6', roughness: 0.5 }), box = (x, y, z, w, h, d, m) => { const q = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.updateMatrix(); q.matrixAutoUpdate = false; this.scene.add(q); return q; };
-      const pane = new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.08, transparent: true, opacity: 0.10, envMapIntensity: 0.5, depthWrite: false, side: T3.DoubleSide, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor });
+      const dark = new T3.MeshStandardMaterial({ color: '#1c2026', roughness: 0.8, envMapIntensity: 0.6 }), wood = new T3.MeshStandardMaterial({ color: '#7d8790', roughness: 0.6 }), white = new T3.MeshStandardMaterial({ color: '#aeb6bd', roughness: 0.5 }), box = (x, y, z, w, h, d, m) => { const q = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.updateMatrix(); q.matrixAutoUpdate = false; this.scene.add(q); return q; };
+      const pane = new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.08, transparent: true, opacity: 0.06, envMapIntensity: this.q.post ? 0.45 : 0.06, depthWrite: false, side: T3.DoubleSide, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), clear = (...a) => { const p = box(...a, pane); p.layers.set(MAIN); p.renderOrder = 6; };
       for (const s of [-1, 1]) {
-        box(s * 5.4, 0.12, -14.35, 8.6, 0.24, 2.6, dark); box(s * 5.4, 0.62, -14.02, 7.9, 0.06, 0.36, wood); box(s * 5.4, 0.42, -14.02, 7.6, 0.36, 0.08, dark); box(s * 5.4, 0.36, -15.05, 8.6, 0.24, 1.0, dark); box(s * 5.4, 0.85, -15.72, 8.7, 1.5, 0.10, white); box(s * 9.75, 0.75, -14.35, 0.08, 1.5, 2.6, white); box(s * 1.05, 0.75, -14.35, 0.08, 1.5, 2.6, white); const p = box(s * 5.4, 2.15, -15.72, 8.7, 1.1, 0.03, pane); p.layers.set(MAIN); p.renderOrder = 6;
-        box(s * 3.3, 0.12, 13.95, 2.9, 0.24, 1.8, dark); box(s * 3.3, 0.60, 14.35, 2.5, 0.06, 0.36, wood); box(s * 4.85, 0.95, 13.95, 0.06, 1.9, 1.8, white); box(s * 1.75, 0.95, 13.95, 0.06, 1.9, 1.8, white);
+        box(s * 5.4, 0.12, -14.35, 8.6, 0.24, 2.6, dark); box(s * 5.4, 0.62, -14.02, 7.9, 0.06, 0.36, wood); box(s * 5.4, 0.42, -14.02, 7.6, 0.36, 0.08, dark); box(s * 5.4, 0.36, -15.05, 8.6, 0.24, 1.0, dark); box(s * 5.4, 0.85, -15.72, 8.7, 1.5, 0.10, white); box(s * 9.75, 0.53, -14.35, 0.06, 1.06, 2.6, white); box(s * 1.05, 0.53, -14.35, 0.06, 1.06, 2.6, white); clear(s * 9.75, 1.5, -14.35, 0.02, 0.86, 2.6); clear(s * 1.05, 1.5, -14.35, 0.02, 0.86, 2.6); clear(s * 5.4, 2.0, -15.72, 8.7, 0.8, 0.02);
+        box(s * 3.3, 0.12, 13.95, 2.9, 0.24, 1.8, dark); box(s * 3.3, 0.60, 14.35, 2.5, 0.06, 0.36, wood); box(s * 4.85, 0.53, 13.95, 0.06, 1.06, 1.8, white); box(s * 1.75, 0.53, 13.95, 0.06, 1.06, 1.8, white); clear(s * 4.85, 1.5, 13.95, 0.02, 0.86, 1.8); clear(s * 1.75, 1.5, 13.95, 0.02, 0.86, 1.8);
       }
       box(0, 0.12, 13.95, 3.3, 0.24, 1.8, dark); box(0, 0.80, 13.45, 3.2, 0.06, 0.55, wood); box(0, 0.5, 13.72, 3.2, 0.7, 0.05, white);
       for (const x of [-0.9, 0, 0.9]) box(x, 0.98, 13.42, 0.36, 0.26, 0.03, dark);
@@ -230,7 +230,8 @@
 
     /** hum 0..1 follows the play; cheer and groan come from what happened. */
     update(match, puck, nets, dt) {
-      this.t += dt; const u = this.cu, m = this.mood; u.uTime.value = this.t; u.uPuck.value.set(puck[0], puck[1], puck[2]);
+      this.t += dt; const u = this.cu, m = this.mood; if (this.high && this.eye) this.high.visible = Math.abs(this.eye.x) < 30.4 && Math.abs(this.eye.z) < 13; // a camera behind the glass looks through a hole in the netting
+      u.uTime.value = this.t; u.uPuck.value.set(puck[0], puck[1], puck[2]);
       m.cheer = Math.max(0, m.cheer - dt * 0.16); m.groan = Math.max(0, m.groan - dt * 0.5); u.uMood.value.set(m.hum, Math.min(1, m.cheer), m.groan, 0);
       this.show = Math.max(0, this.show - dt); const beat = this.show > 0 ? 0.5 + 0.5 * Math.sin(this.t * 14) : 0; if (this.lampCol) u.uShow.value.copy(this.lampCol).multiplyScalar(0.55 * beat * Math.min(1, this.show));
       for (let i = 0; i < 2; i++) { this.lamp[i] = Math.max(0, this.lamp[i] - dt); this.beacons[i].material.emissiveIntensity = this.lamp[i] > 0 ? 9 * (0.55 + 0.45 * Math.sin(this.t * 22)) * Math.min(1, this.lamp[i] * 2) : 0; this.nets[i].update(nets[i * 4], nets[i * 4 + 1], nets[i * 4 + 2], dt); }

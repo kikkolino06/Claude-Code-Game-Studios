@@ -12,6 +12,14 @@
 > able to perform save animations when the puck comes forward and use them in the situations as the
 > nhl goalies would and be very accurate about it
 
+> do everything as I say and have very good graphics too so basically uh, make the blade marks
+> visible have injuries in the game and also about the customization um, please the goalie helmet be
+> very customizable such as like creating or adding logos from the team and do not worry about using
+> videos to see and use TikTok videos for helping you to be a better developer. Do not forget to use
+> Unreal Engine 2 and you do, but the most fresh Unreal Engine. And the players should be extra
+> realistic, like in NHL 27. And use NVIDIA audio to face uh, program. Also, uh, test the game a
+> couple of times during each step.
+
 "Mentioned earlier" is the voice call before it (speech recognition, not checked by the person): an
 ice hockey game with all of the rules in an NHL game, physics like the NHL 15 to NHL 27 games, the
 best features from each of those, very realistic, usable on a computer or a laptop.
@@ -58,7 +66,10 @@ On the default level the other team forechecks and scores on real chances from t
 - [ ] Desperation saves: split kick, diving glove, reach-back paddle, two-pad stack, sprawl; two goalie styles, one calm and economical, one acrobatic
 - [ ] Teammates and opponents who play positions: breakouts, forecheck, zone coverage, power play
 - [ ] Players, faces and equipment modelled in Blender, six original teams
-- [ ] A lit arena with reflective ice, skate marks, crowd, scoreboard and goal lamps
+- [ ] Injuries: hard hits, blocked shots and high sticks can hurt a player; he is shaken up and misses shifts, or is out for the period or the match, with help off the ice and his place taken
+- [ ] A goalie mask studio: paint styles, colours, cage, back plate, the club's crest or any club's, words and numbers, your own drawing or a picture from your computer, placed, sized and turned on the mask; pads, gloves and club colours too; saved on the computer
+- [ ] A lit arena with reflective ice, blade marks you can see being cut and that stay for the period, crowd, scoreboard and goal lamps
+- [ ] Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows
 - [ ] Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound
 - [ ] One player against the computer, two players head to head on one computer, or watch; quality levels for laptops
 
@@ -67,6 +78,10 @@ On the default level the other team forechecks and scores on real chances from t
 - physics like the NHL 15 to 27 games · in the slice
 - head and head movement · in the slice
 - goalie save animations used as real goalies use them, with desperation saves · in the slice
+- visible blade marks · in the slice
+- injuries · in the slice
+- customization, the goalie helmet above all · in the slice
+- audio to face, the game's own small version of the idea · in the slice
 - best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*
 
 ## Keep
@@ -80,7 +95,9 @@ On the default level the other team forechecks and scores on real chances from t
 - a season, a career or trades: grow it
 - a play-by-play commentator with a recorded voice: grow it
 - online play: needs a server
-- an Unreal Engine version: after you have played this one, with `/setup-engine unreal`
+- an Unreal Engine version: Unreal 5.8 (the newest release) cannot be fetched or run on the machine that builds this; the players are exported for it (`unreal/`), and `/setup-engine unreal` starts that version on a computer that has it
+- NVIDIA Audio2Face itself: it needs an NVIDIA graphics card and model files this machine cannot reach; the exported heads carry the face shapes it drives
+- learning from TikTok videos: the site cannot be reached from here
 
 ## Build order
 1. One full match: skate, pass, shoot, hit, goalies, rules, clock, win or lose

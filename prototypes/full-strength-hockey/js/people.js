@@ -88,7 +88,7 @@
   /** Skin: light that has been under the surface comes back red at the edge of a shadow. */
   function skin(face) {
     if (skins.has(face)) return skins.get(face);
-    const m = new T3.MeshStandardMaterial({ map: L.map('face_' + face, { color: true }), bumpMap: L.map('bump_' + face), bumpScale: 1.6, roughness: 0.50, metalness: 0, envMapIntensity: 1.05 });
+    const m = new T3.MeshStandardMaterial({ map: L.map('face_' + face, { color: true }), bumpMap: L.map('bump_' + face), bumpScale: 1.6, roughness: 0.50, metalness: 0, envMapIntensity: 1 });
     m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
       { float n = dot(geometryNormal, directionalLights[0].direction), w = saturate((n+.45)/1.45) - saturate(n); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(.34,.09,.05)*w*directionalLights[0].color; }

@@ -262,6 +262,16 @@
       this.say('goal', p ? F.shortName(p.info) : F.TEAMS[this.club[e.team]].name, { team: e.team, who: p, as, how: e.kind, clock: e.clock, period: e.period });
       if (this.goalScreen > 0.55 && g) this.say('head', 'Goalie screened: he never saw it', { team: e.team });
     }
+    /** Who sits where right now: the bench by the boards, the penalized men across the ice. */
+    bench() {
+      const out = [];
+      for (let t = 0; t < 2; t++) {
+        const rest = this.men[t].filter(p => !p.boxed && !p.gone && !this.skaters.includes(p)).concat(this.keepers[t].filter(g => g !== this.goalies[t] && !g.gone));
+        rest.forEach((p, i) => { const slot = p.seat === undefined ? (p.seat = i) : p.seat; out.push({ key: p.key || t * 100 + p.info.num, who: p, goalie: !!p.goalie, size: p.goalie ? 1 : p.info.size || 1, x: Math.sign(BENCH[t]) * (1.75 + (slot % 14) * 0.555), y: 0.24, z: slot >= 14 ? -14.9 : -13.98, h: 0 }); });
+        this.box[t].forEach((p, i) => { if (p && !this.skaters.includes(p)) out.push({ key: p.key || t * 100 + p.info.num, who: p, size: p.info.size || 1, x: BOX[t] + (i - 0.5) * 0.7, y: 0.24, z: 14.32, h: Math.PI }); });
+      }
+      return out;
+    }
     count(t) { return this.skaters.filter(p => p.team === t && !p.leaving).length; }
     freeSlot(t, p) { const used = this.skaters.filter(q => q.team === t && !q.leaving).map(q => q.slot), d = p.info.pos === 'LD' || p.info.pos === 'RD', want = d ? ['LD', 'RD', 'LW', 'RW', 'C'] : [p.info.pos, 'C', 'LW', 'RW', 'LD', 'RD']; return want.find(s => !used.includes(s)) || 'X'; }
 

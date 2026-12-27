@@ -59,7 +59,7 @@
 
   function official(W, o) {
     const s = o.spec || (o.spec = new Float64Array(S.N)), g = o.sig;
-    v.speed = H(o.vx, o.vz); v.ax = o.ax; v.az = o.az; v.phase = o.phase; v.drive = o.drive * 0.8; v.back = o.back; v.stop = o.stop; v.cross = o.cross; v.twist = 0; v.hand = 1; v.pump = 0.8 * o.drive; v.pitch = -0.12; v.crouch = -0.03;
+    v.speed = H(o.vx, o.vz); v.ax = o.ax * 0.5; v.az = o.az * 0.5; v.phase = o.phase; v.drive = o.drive * 0.8; v.back = o.back; v.stop = o.stop; v.cross = o.cross; v.twist = 0; v.hand = 1; v.pump = 0.8 * o.drive; v.pitch = -0.12; v.crouch = -0.03;
     const drops = W.dropper === o && (W.phase === 'setup' || W.phase === 'set' || W.phase === 'draw');
     o.dropK = M.toward(o.dropK || 0, drops ? 1 : 0, 0.05); if (o.dropK > 0) { v.crouch += 0.16 * o.dropK; v.pitch += 0.50 * o.dropK; }
     F.skateSpec(v, s);
