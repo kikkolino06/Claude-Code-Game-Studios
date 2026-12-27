@@ -140,6 +140,7 @@
   };
   /** Paint a club's crest centred at x, y, r wide each way; o.sx, o.sy stretch it for a canvas with odd pixels. */
   L.crest = (g, name, kit, x, y, r, o = {}) => {
+    if (name.startsWith('own:')) { const p = F.custom && F.custom.logo(name.slice(4)); if (p) { const k = 2 * r / Math.max(p.naturalWidth, p.naturalHeight), w = p.naturalWidth * k * (o.sx || 1), h = p.naturalHeight * k * (o.sy || 1); g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(p, x - w / 2, y - h / 2, w, h); g.restore(); return; } name = 'wave'; }
     const c = CREST[name], light = L.lum(kit.base) > 0.5, dark = [kit.base, kit.trim, kit.line, '#101318'].sort((a, b) => L.lum(a) - L.lum(b));
     // on a light jersey the crest keeps its club colours; on a dark one the outline lifts it off the cloth
     const col = o.col || { a: light ? kit.trim : L.mix(kit.base, '#000000', 0.12), b: light ? kit.line : kit.trim, c: '#f6f7f8', d: L.mix(dark[0], '#05070a', 0.5) }, line = o.line || (light ? L.mix(kit.trim, '#000000', 0.35) : '#f3f5f6');
@@ -184,7 +185,7 @@
   };
   /** A club's jersey as one picture laid out like the model's texture. */
   L.jersey = (team, kit, size = 2048) => {
-    const c = L.canvas(size, size), g = c.getContext('2d'), k = kit, cut = CUT[team.id], W = size, V = v => (1 - v) * size; // v up, canvas down
+    const c = L.canvas(size, size), g = c.getContext('2d'), k = kit, cut = CUT[team.key || team.id], W = size, V = v => (1 - v) * size; // v up, canvas down
     const SX = W / 1.42, SY = W / 1.48;
     g.fillStyle = k.base; g.fillRect(0, 0, W, W);
     // hem, cuff, collar and shoulder stripes are drawn by the cloth itself, along the garment's own edges (L.bands)
@@ -199,7 +200,7 @@
   };
   /** A club's stripes for the cloth shader: [from the edge, width, colour (0 trim, 1 line, 2 dark), 0 hem | 1 arm]. */
   L.bands = (team, kit) => {
-    const cut = CUT[team.id], out = []; for (const [k, l] of [[0, cut.hem], [1, cut.arm]]) for (const [y, h, c] of l) out.push(new T3.Vector4(y - (k ? 0.13 : 0), h, c === 'trim' ? 0 : 1, k));
+    const cut = CUT[team.key || team.id], out = []; for (const [k, l] of [[0, cut.hem], [1, cut.arm]]) for (const [y, h, c] of l) out.push(new T3.Vector4(y - (k ? 0.13 : 0), h, c === 'trim' ? 0 : 1, k));
     while (out.length < 8) out.push(new T3.Vector4(9, 0, 0, 0)); return { bands: out, wave: cut.wave ? 0.009 : 0, trim: kit.trim, line: kit.line, yoke: { none: 0, point: 1, round: 2, thin: 3 }[cut.yoke] };
   };
   /** Black and white stripes, black shoulders for the officials. */
@@ -235,17 +236,18 @@
     return Object.assign(o, { pants: k.pants, pantsStripe: k.stripe, shell: k.helmet, shellTrim: k.trim, glove: k.gloves, gloveAccent: k.gloveTrim, sock: k.base, sockA: k.trim, sockB: k.line, padA: second, padB: light ? k.line : k.trim });
   };
   const zones = kind => once('z:' + kind, () => { const i = imgs[kind + '_gear_zone'], c = L.canvas(i.width, i.height), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, i.width, i.height).data, o = new Uint8Array(i.width * i.height); for (let k = 0; k < o.length; k++) o[k] = d[k * 4]; return { w: i.width, h: i.height, o }; });
-  const paintZones = (kind, pick, step) => {
-    const z = zones(kind), w = z.w / step, h = z.h / step, c = L.canvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), t = new Uint8Array(24 * 3);
-    ZONES.forEach((n, i) => { const q = pick(n); t[i * 3] = q[0]; t[i * 3 + 1] = q[1]; t[i * 3 + 2] = q[2]; });
+  const paintZones = (kind, pick, step, clear) => {
+    const z = zones(kind), w = z.w / step, h = z.h / step, c = L.canvas(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), t = new Uint8Array(24 * 3), al = new Uint8Array(24).fill(255);
+    ZONES.forEach((n, i) => { if (clear) al[i] = clear(n); const q = pick(n); t[i * 3] = q[0]; t[i * 3 + 1] = q[1]; t[i * 3 + 2] = q[2]; });
     const n2 = step * step; // average the cells under each pixel, so edges between two colours stay smooth
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      let r = 0, gg = 0, b = 0; for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) { const q = z.o[(y * step + j) * z.w + x * step + i] * 3; r += t[q]; gg += t[q + 1]; b += t[q + 2]; }
-      const k = (y * w + x) * 4; im.data[k] = r / n2; im.data[k + 1] = gg / n2; im.data[k + 2] = b / n2; im.data[k + 3] = 255;
+      let r = 0, gg = 0, b = 0, aa = 0; for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) { const q = z.o[(y * step + j) * z.w + x * step + i] * 3; aa += al[q / 3]; r += t[q]; gg += t[q + 1]; b += t[q + 2]; }
+      const k = (y * w + x) * 4; im.data[k] = r / n2; im.data[k + 1] = gg / n2; im.data[k + 2] = b / n2; im.data[k + 3] = aa / n2;
     }
     g.putImageData(im, 0, 0); return c;
   };
-  L.gearColor = (kind, kit, step = 2) => { const p = L.paint(kind, kit); return paintZones(kind, n => rgb(p[n] || '#202226'), step); };
+  /** over: a goalie's own colours for his pads and gloves. The shell is marked (alpha 200) so the mask's own paint can go there. */
+  L.gearColor = (kind, kit, step = 2, over) => { const p = Object.assign(L.paint(kind, kit), over); return paintZones(kind, n => rgb(p[n] || '#202226'), step, kind === 'goalie' ? n => (n === 'shell' || n === 'shellTrim' ? 200 : 255) : null); };
   L.gearSurf = (kind, step = 2) => paintZones(kind, n => { const s = SURF[n] || [0.8, 0]; return [255, s[0] * 255, s[1] * 255]; }, step);
 
   // ---- sticks: butt end at the bottom of the picture, toe at the top --------------------------------------------------

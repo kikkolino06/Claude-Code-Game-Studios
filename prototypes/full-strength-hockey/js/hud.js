@@ -10,7 +10,7 @@
   const PER = ['', '1ST', '2ND', '3RD', 'OT', 'SO'];
   const crests = new Map();
   /** A club's crest as a picture for the page. */
-  F.crestURL = (T, kit, px = 128) => { const key = T.id + kit.base + kit.trim + kit.line + px; if (!crests.has(key)) { const c = L.canvas(px, px); L.crest(c.getContext('2d'), T.crest, kit, px / 2, px / 2, px * 0.47); crests.set(key, c.toDataURL()); } return crests.get(key); };
+  F.crestURL = (T, kit, px = 128) => { const own = T.crest.startsWith('own:') ? F.custom.logo(T.crest.slice(4)) : null, key = [T.crest, own && own.src0, kit.base, kit.trim, kit.line, px].join(); if (!crests.has(key)) { const c = L.canvas(px, px); L.crest(c.getContext('2d'), T.crest, kit, px / 2, px / 2, px * 0.47); crests.set(key, c.toDataURL()); } return crests.get(key); };
   const strong = k => (L.lum(k.base) > 0.55 ? k.trim : k.base); F.strong = strong;
 
   F.Hud = class {
@@ -60,7 +60,7 @@
   F.Menu = class {
     constructor(root, act) {
       this.root = root; this.act = act; this.i = 0; this.name = null;
-      root.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) this.fire(b, 0); }); root.addEventListener('mousemove', e => { const b = e.target.closest('[data-act]'); if (b) this.focus(this.list().indexOf(b)); });
+      root.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { b.blur(); this.fire(b, 0); } }); root.addEventListener('mousemove', e => { const b = e.target.closest('[data-act]'); if (b) this.focus(this.list().indexOf(b)); });
       root.addEventListener('input', e => { if (e.target.dataset.set) act('set:' + e.target.dataset.set, e.target.type === 'checkbox' ? e.target.checked : e.target.value, e.target); }); root.addEventListener('change', e => { if (e.target.type === 'file') act('file:' + e.target.dataset.file, e.target.files[0], e.target); });
     }
     list() { return Array.from(this.root.querySelectorAll('[data-act]')).filter(b => !b.disabled && b.offsetParent !== null); }

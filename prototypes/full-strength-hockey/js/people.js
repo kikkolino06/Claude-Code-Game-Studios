@@ -77,11 +77,26 @@
     m.customProgramCacheKey = () => 'cloth' + (own ? 1 : 0) + kind;
     return m;
   }
-  function gear(map, kind) {
+  function gear(map, kind, mask) {
     const orm = L.surf(kind), m = new T3.MeshStandardMaterial({ map, normalMap: L.map(kind + '_gear_n'), aoMap: L.map(kind + '_gear_ao'), roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, envMapIntensity: 1 });
     // the pants draw in where the jersey hangs over them, so they never show through it
-    m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part;').replace('#include <begin_vertex>', '#include <begin_vertex>\nif (part < .5) transformed -= objectNormal*(.040*smoothstep(.74,.86,position.y));'); };
-    m.customProgramCacheKey = () => 'gear'; return m;
+    const own = kind === 'goalie' && mask, u = (m.userData.u = { tMask: { value: own ? mask.tex : null }, uCoat: { value: own ? mask.coat : new T3.Vector3() }, uCage: { value: own ? mask.cage : new T3.Color() } });
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float part; varying float vPart; varying vec3 vMaskAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = part; vMaskAt = position;\nif (part < .5) transformed -= objectNormal*(.040*smoothstep(.74,.86,position.y));');
+      if (own) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying float vPart; varying vec3 vMaskAt; uniform sampler2D tMask; uniform vec3 uCoat, uCage; float shellK = 0., cageK = 0., spark = 0.;
+        float flakeH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7)))*43758.5453); }`).replace('#include <map_fragment>', `#include <map_fragment>
+        if (vPart > 13.5) { if (vPart < 14.5) {
+          float zoneA = texture2D(map, vMapUv).a; shellK = 1. - smoothstep(.80, .97, zoneA);
+          vec3 d = normalize((vMaskAt - vec3(${F.MASK_C.join()}))/vec3(${F.MASK_R.join()})); float e = asin(clamp(d.y, -1., 1.))/3.14159265 + .5, u0 = atan(d.x, d.z)/6.2831853 + .5, u1 = fract(u0 + .5) + .5; // two ways round, so the seam at the back never shows
+          vec3 art = texture2D(tMask, vec2(fwidth(u0) <= fwidth(u1) + .001 ? u0 : u1, e)).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, art, shellK);
+          if (uCoat.z > 0.) { float h = flakeH(floor(vMaskAt*2200.)); spark = shellK*uCoat.z*smoothstep(.72, 1., h)*smoothstep(.004, .0008, length(fwidth(vMaskAt))); diffuseColor.rgb += spark*(.10 + .55*art); }
+        } else { cageK = 1.; diffuseColor.rgb = uCage; } }`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, uCoat.x*(1. - .5*spark), shellK); metalnessFactor = mix(metalnessFactor, min(1., uCoat.y + spark*.25), shellK);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(mix(normal, nonPerturbedNormal, shellK*.88)); // a lacquered shell is smooth`);
+    };
+    m.customProgramCacheKey = () => 'gear' + (own ? 1 : 0); return m;
   }
   const surf = new Map(); L.surf = kind => { if (!surf.has(kind)) surf.set(kind, L.tex(L.gearSurf(kind, 2))); return surf.get(kind); };
   const skins = new Map();
@@ -132,7 +147,10 @@
       const g = n => L.geo(this.kind + n + lod); this.a[0].geometry = L.clothGeo(this.kind, lod); this.a[1].geometry = g('_gear'); const h = this.a[2]; h.geometry = headGeo(this.info.face, lod); h.updateMorphTargets(); if (lod) h.morphTargetInfluences = undefined;
       if (lod === 0 && !this.teeth && this.kind !== 'goalie') { this.teeth = ['teethU', 'teethL', 'tongue'].map((k, i) => { const m = new T3.Mesh(partGeo(k, this.info.face), this.world.mats[i === 2 ? 'tongue' : 'teeth']); m.matrixAutoUpdate = false; m.layers.set(MAIN); m.frustumCulled = false; this.group.add(m); return m; }); }
       if (this.teeth) for (const m of this.teeth) m.visible = lod === 0;
-      const side = lod === 0 && this.kind !== 'goalie' && this.info.mark ? this.info.mark : 0; // a small cut on the cheekbone
+    }
+    /** A small cut on the cheekbone, on the side he was hit. */
+    bruise(mark) {
+      const side = this.lod === 0 && this.kind !== 'goalie' && mark ? mark : 0; if (!side && !this.cut) return;
       if (side && !this.cut) { const h = D.heads, P = L.nums(h.pos[this.info.face]), e = h.eye[this.info.face][0]; let b = 9, at = null; for (let i = 0; i < P.length; i += 3) if (P[i + 2] > 0.03) { const d = Math.hypot(P[i] - 0.043, P[i + 1] - (e[1] - 0.030)) - P[i + 2] * 0.05; if (d < b) { b = d; at = [P[i], P[i + 1], P[i + 2]]; } } this.cut = new T3.Mesh(this.world.cutGeo || (this.world.cutGeo = new T3.SphereGeometry(1, 10, 6)), this.world.mats.cut); this.cut.matrixAutoUpdate = false; this.cut.layers.set(MAIN); this.cut.frustumCulled = false; this.cut.at = at; this.group.add(this.cut); }
       if (this.cut) { this.cut.visible = !!side; this.cut.side = side; }
     }
@@ -175,6 +193,15 @@
         for (const h of [1, -1]) for (const l of [0, 1]) { const n = `stick_${g}${l}`, geo = (h > 0 ? L.geo(n) : L.flip(n)).clone(); geo.setAttribute('deck', new T3.InstancedBufferAttribute(new Float32Array(CAP), 1)); this.sticks[g + h + l] = inst(geo, mat, true); }
       }
     }
+    /** One goalie's pads, gloves and mask: his own paint, fresh from the shop. */
+    goalieGear(T, i, kit, step, keep) {
+      if (!this.shop) this.shop = new F.Paint(this.r); const m = F.custom.mask(T, i), k = T.key + i; let q = this.masks.get(k); if (!q) this.masks.set(k, (q = { rt: this.shop.target(Math.max(1024, this.q.tex)), coat: new T3.Vector3(), cage: new T3.Color() }));
+      this.repaint(T, i, m); return (q.gear = gear(keep(L.gearColor('goalie', kit, step, F.custom.gear(T, i))), 'goalie', { tex: q.rt.texture, coat: q.coat, cage: q.cage }));
+    }
+    /** The mask was changed: lay the paint again. */
+    repaint(T, i, m) { const q = this.masks && this.masks.get(T.key + i); if (!q) return; this.shop.paint(q.rt, m, T); const f = F.FINISH[m.finish] || F.FINISH.gloss; q.coat.set(f[1], f[2], f[3]); q.cage.set(m.cage || '#d5dbe0'); }
+    /** New colours on his pads and gloves. */
+    regear(T, i, kit) { const q = this.masks && this.masks.get(T.key + i); if (!q || !q.gear) return; const t = L.tex(L.gearColor('goalie', kit, 2, F.custom.gear(T, i)), { color: true }), old = q.gear.map; q.gear.map = t; this.tex = this.tex.filter(x => x !== old); old.dispose(); this.tex.push(t); }
     /** Dress both clubs and the officials for a match. */
     cast(match) {
       for (const r of this.rigs.values()) r.dispose(); this.rigs.clear(); for (const t of this.tex) t.dispose(); this.tex = [];
@@ -182,10 +209,10 @@
       this.kits = match.club.map((c, t) => { const T = F.TEAMS[c]; return t ? T.away : T.home; });
       match.club.forEach((c, t) => {
         const T = F.TEAMS[c], kit = this.kits[t], cut = L.bands(T, kit), jersey = keep(L.jersey(T, kit, size)), num = L.tex(L.numbers(T.all, size)); num.generateMipmaps = true; this.tex.push(num);
-        const gearS = gear(keep(L.gearColor('skater', kit, size > 1024 ? 1 : 2)), 'skater'), gearG = gear(keep(L.gearColor('goalie', kit, size > 1024 ? 1 : 2)), 'goalie');
+        const gearS = gear(keep(L.gearColor('skater', kit, size > 1024 ? 1 : 2)), 'skater'), step = size > 1024 ? 1 : 2; this.masks = this.masks || new Map();
         T.all.forEach((info, i) => {
           const kind = info.pos === 'G' ? 'goalie' : 'skater', own = { tex: num, cell: new T3.Vector4((i % 4) / 4, 1 - (Math.floor(i / 4) + 1) / 5, 1 / 4, 1 / 5), num: kit.number, edge: kit.edge };
-          const key = t * 100 + info.num; this.rigs.set(key, new Rig(this, info, kind, { cloth: cloth(jersey, kind, own, cut), gear: kind === 'goalie' ? gearG : gearS, skin: skin(info.face) }, key));
+          const key = t * 100 + info.num, gi = T.G.indexOf(info); this.rigs.set(key, new Rig(this, info, kind, { cloth: cloth(jersey, kind, own, cut), gear: kind === 'goalie' ? this.goalieGear(T, gi, kit, step, keep) : gearS, skin: skin(info.face) }, key));
         });
       });
       const st = keep(L.stripes(1024)), og = gear(keep(L.gearColor('official', null, 2)), 'official');
@@ -196,7 +223,7 @@
     draw(q, hide) {
       const r = this.rigs.get(q.key); if (!r) return null; this.left.delete(q.key);
       const c = this.cam.position, d = Math.max(0.3, Math.hypot(c.x - q.x, c.y - 1, c.z - q.z)), px = 1.85 / d * this.k * this.q.detail;
-      r.show(true); r.detail(px); r.set(q); r.a[2].visible = !hide; r.a[1].material = r.mats.gear;
+      r.show(true); r.detail(px); r.bruise(q.who && q.who.mark); r.set(q); r.a[2].visible = !hide; r.a[1].material = r.mats.gear;
       if (!hide && px > 60) {
         const e = D.heads.eye[r.info.face], er = D.heads.eyeR[r.info.face];
         for (let i = 0; i < 2; i++) { E1.set(q.eye[1], q.eye[0], 0, 'YXZ'); J.makeRotationFromEuler(E1); J.setPosition(e[i][0], e[i][1], e[i][2]); J.scale(V1.setScalar(er[i])); Q1.multiplyMatrices(r.head, J); this.eyes.setMatrixAt(this.nEye, Q1); this.eyes.setColorAt(this.nEye++, r.eyeCol); }

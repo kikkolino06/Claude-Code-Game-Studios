@@ -51,7 +51,7 @@
       this.scene.environment = L.env = L.environment(r); this.scene.environmentIntensity = 0.62;
       this.camera = new T3.PerspectiveCamera(30, 1, 0.12, 160); this.camera.layers.enable(F.LAYER.MAIN);
       this.shade = new T3.PerspectiveCamera(1, 1, 0.1, 0.2); this.shade.position.y = -400; this.shade.layers.set(0); this.shade.layers.enable(F.LAYER.LIGHT); this.shade.updateMatrixWorld(); this.tiny = new T3.WebGLRenderTarget(4, 4);
-      this.ice = new F.Ice(r, this.scene, q); this.arena = new F.Arena(r, this.scene, q); this.people = new F.People(this.scene, q); this.spray = new F.Spray(this.scene, q);
+      this.ice = new F.Ice(r, this.scene, q); this.arena = new F.Arena(r, this.scene, q); this.people = new F.People(this.scene, q); this.people.r = r; this.spray = new F.Spray(this.scene, q);
       this.puck = this.makePuck(); this.exposure = tune.exposure;
       // a material that wants more or less of the building than the rest carries the building's picture itself
       this.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m.isMeshStandardMaterial && m.envMapIntensity !== 1) { m.envMap = L.env; m.envMapIntensity *= this.scene.environmentIntensity; } }); this.fade = 0; this.focus = 0; this.blurOn = false; this.size(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);

@@ -168,7 +168,7 @@
   (async () => {
     const bar = $('bar'), say = (k, s) => { bar.style.setProperty('--k', k); if (s) $('what').textContent = s; };
     try {
-      say(0.08, 'Sharpening skates'); await F.Look.load(k => say(0.1 + 0.6 * (typeof k === 'number' ? k : 0.5))); say(0.75, 'Flooding the ice'); await new Promise(r => setTimeout(r, 0)); const q = params.get('quality') || V.quality; build(CHEAP ? 'low' : q === 'auto' ? guess() : F.QUALITY[q] ? q : 'medium');
+      say(0.08, 'Sharpening skates'); await F.custom.ready(); await F.Look.load(k => say(0.1 + 0.6 * (typeof k === 'number' ? k : 0.5))); say(0.75, 'Flooding the ice'); await new Promise(r => setTimeout(r, 0)); const q = params.get('quality') || V.quality; build(CHEAP ? 'low' : q === 'auto' ? guess() : F.QUALITY[q] ? q : 'medium');
       if (scene === 'title') { say(0.85, 'Warming up'); for (let i = 0; i < (CHEAP ? 60 : 900); i++) { W.step(STEP); W.fx.length = 0; if (i > (CHEAP ? 30 : 300)) { film.shoot(W, STEP); view.ice.cut(film, STEP); } if (i % 150 === 149) await new Promise(r => setTimeout(r, 0)); } }
       say(0.95, 'Doors open'); ready = true; if (window.openStudio) act('go:studio'); draw(1, STEP); last = clock.now(); acc = 0; $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 700); document.body.dataset.ready = '1';
       if (MANUAL) return;
