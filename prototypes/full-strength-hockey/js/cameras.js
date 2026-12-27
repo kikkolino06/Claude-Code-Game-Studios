@@ -48,7 +48,10 @@
     }
     /** A close-up of one person. side: which way round him; back: metres away. */
     portrait(q, dt, o = {}) {
-      this.shot = true; const a = q.h + (o.turn || 0.5) + (o.drift || 0) * this.t, d = o.back || 3.0, h = q.bones.o[B.head]; let [x, z] = K.inside(q.x + Math.sin(a) * d, q.z + Math.cos(a) * d, 0.3);
+      if (this.cut || !this.side) { // a side nobody stands in
+        let best = 0.5, bv = -1; for (const t of [0.45, -0.45, 0.9, -0.9, 0.1, 1.4, -1.4]) { const a = q.h + t, d = o.back || 3, cx = q.x + Math.sin(a) * d, cz = q.z + Math.cos(a) * d; let v = 2.2 - Math.abs(t) * 0.25; if (K.boards(cx, cz).d < 0.3) v -= 0.8; for (const m of o.men || []) if (m.key !== q.key) v = Math.min(v, M.segDist(m.x, m.z, cx, cz, q.x + Math.sin(a) * 0.4, q.z + Math.cos(a) * 0.4).d * 1.3 - Math.abs(t) * 0.1); if (v > bv) { bv = v; best = t; } } this.side = best; this.t0 = this.t;
+      }
+      this.shot = true; const a = q.h + this.side + (o.drift || 0) * (this.t - this.t0), d = o.back || 3.0, h = q.bones.o[B.head]; let [x, z] = K.inside(q.x + Math.sin(a) * d, q.z + Math.cos(a) * d, 0.3);
       if (o.free) { x = q.x + Math.sin(a) * d; z = q.z + Math.cos(a) * d; } this.go([x, o.y || h[1] + 0.05, z], [h[0], h[1] - (o.low || 0.16), h[2]], o.fov || 30, o.k === undefined ? 7 : o.k, dt); this.focus = H(this.p.x - h[0], this.p.y - h[1], this.p.z - h[2]);
     }
     /** Replay angles for a goal at side s. p: the puck now; who: the scorer; g: the goalie. */
@@ -60,7 +63,7 @@
         () => this.go([s * 26.2, 6.2, 0.4 * sz], [M.lerp(p[0], s * 25.4, 0.55), 0, p[2] * 0.7], 46, 5, dt),
         () => this.go([s * 28.05, 0.62, -0.30 * sz], [M.lerp(p[0], s * 22, 0.2), 0.75, p[2]], 62, 6, dt),
         () => this.go([s * 18, 1.5, z0 * 0.5 + sz * 5.5], [mid[0], mid[1], mid[2]], 28, 5, dt),
-      ]; A[n % A.length](); this.focus = H(this.p.x - p[0], this.p.y - p[1], this.p.z - p[2]);
+      ]; A[n % A.length](); this.focus = n === 0 || n === 2 ? 0 : H(this.p.x - p[0], this.p.y - p[1], this.p.z - p[2]);
     }
     /** The title and the breaks: long slow looks round a live arena. */
     tour(t, puck, men, dt) {

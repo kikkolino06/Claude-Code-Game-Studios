@@ -72,7 +72,7 @@
       this.inZone = [false, false];
       this.handPass = null;
       this.highPuck = null;
-      this.pressure = 0;
+      this.pressure = 0; this.hurt = null;
       this.dropped = this.time;
     }
 
@@ -118,6 +118,7 @@
       this.last = this.lastOf[t.team] = t;
       // a delayed penalty is blown when the offending team controls the puck
       if (t.control && this.pending.some(p => p.team === t.team)) this.blowPending(t);
+      if (t.control && this.live && this.hurt && this.hurt.team === t.team) this.blowInjury();
     }
 
     /** An official saw a foul: {team, id, type, x, z, breakaway, goalie}. */
@@ -135,6 +136,19 @@
     blowPending(at) {
       const p = this.pending[this.pending.length - 1];
       this.whistle(p.name, null, { team: p.team, signal: 'penalty', from: at });
+    }
+
+    /** A player is down hurt: {team, id, x, z, serious}. Play goes on until his team has the puck; at once if it looks serious. */
+    injured(e) {
+      if (!this.live) return;
+      this.hurt = e; const l = this.last;
+      if (e.serious || (l && l.team === e.team && l.control && l.x * this.dir(e.team) < K.BLUE)) this.blowInjury();
+    }
+    /** He got up by himself. */
+    recovered(team, id) { if (this.hurt && this.hurt.team === team && this.hurt.id === id) this.hurt = null; }
+    blowInjury() { // a team that had it in the attacking zone draws outside the blue line
+      const e = this.hurt, l = this.last || e, d = this.dir(e.team); this.hurt = null; if (!e || !this.live) return;
+      this.whistle('Player hurt', l.x * d > K.BLUE ? K.nearestDot(d * K.NEUTRAL_X, l.z || 1, q => Math.abs(q.x) < K.BLUE && q.x !== 0) : K.nearestDot(l.x, l.z || 1), { team: e.team, injury: true });
     }
 
     /** The puck left the playing area. over: glass, bench. direct: straight off a stick, untouched since. */

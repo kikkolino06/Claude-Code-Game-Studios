@@ -253,7 +253,7 @@
     if (p.hsT > W.t) return;
     for (const q of W.skaters) if (q.team !== p.team && !q.down && Math.hypot(q.x - p.bx, q.z - p.bz) < 0.34) {
       p.hsT = W.t + 2;
-      if (W.rand() < 0.5) { q.stagger = Math.max(q.stagger, 0.5); W.foul(W.rand() < 0.22 ? 'highstickBlood' : 'highstick', p, q); }
+      if (W.rand() < 0.5) { q.stagger = Math.max(q.stagger, 0.5); const cut = W.live && W.rand() < 0.22 && W.risk(q, { cause: 'stick', force: 1 }); W.foul(cut ? 'highstickBlood' : 'highstick', p, q); }
     }
   }
 

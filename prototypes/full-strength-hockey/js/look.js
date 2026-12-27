@@ -25,6 +25,24 @@
     g.setIndex(new T3.BufferAttribute(L.nums(d.i), 1)); g.computeBoundingSphere();
     return g;
   });
+  /** Hang the cloth from the armhole: distances run along the garment, not through the air, so that a
+   *  raised arm lifts the sleeve and a little of the side, and never drags the hem up after it. */
+  function sew(at, w, uv, si, sw, ix, N) {
+    const n = at.length, adj = Array.from({ length: n }, () => new Map()), E = new Map();
+    for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = w[ix[t + e]], b = w[ix[t + (e + 1) % 3]]; if (a === b) continue; const l = Math.hypot(at[a][0] - at[b][0], at[a][1] - at[b][1], at[a][2] - at[b][2]), q = a < b ? a * 65536 + b : b * 65536 + a; adj[a].set(b, l); adj[b].set(a, l); E.set(q, (E.get(q) || 0) + 1); }
+    const edge = new Set(); for (const [q, c] of E) if (c === 1) { edge.add(Math.floor(q / 65536)); edge.add(q % 65536); }
+    const from = pick => { const g = new Float32Array(n).fill(9); let f = [...edge].filter(q => pick(at[q])); for (const q of f) g[q] = 0; while (f.length) { const nx = new Set(); for (const a of f) for (const [b, l] of adj[a]) if (g[a] + l < g[b] - 1e-5) { g[b] = g[a] + l; nx.add(b); } f = [...nx]; } return g; };
+    const cuffs = [from(p => p[2] > 0.33 && p[0] > 0.12), from(p => p[2] > 0.33 && p[0] < -0.12)], hem = from(p => p[1] < 1.02 && p[2] < 0.33), collar = from(p => p[1] > 1.28 && Math.abs(p[0]) < 0.15), S = M.ease;
+    const span = cuffs.map(c => { let a = 9, b = 9; for (let q = 0; q < n; q++) { a = Math.min(a, c[q] + hem[q]); b = Math.min(b, c[q] + collar[q]); } return [a, b]; });
+    for (let k = 0; k < N; k++) {
+      const q = w[k], e = cuffs[0][q] < cuffs[1][q] ? 0 : 1, A = e ? [10, 11, 12] : [6, 7, 8], [under, top] = span[e], hole = M.lerp(under * 0.50, top * 0.80, S(M.sat((hem[q] - under * 0.5) / 0.20))), want = 1 - S(M.sat((cuffs[e][q] - hole + 0.075) / 0.15)), y = at[q][1], m = new Map(); let a = 0, rest = 0;
+      for (let j = 0; j < 4; j++) { const b = si[k * 4 + j], v = sw[k * 4 + j]; if (v <= 0) continue; if (A.includes(b)) { m.set(b, (m.get(b) || 0) + v); a += v; } else if (b < 6 || b === 9 || b >= 13) { m.set(b, (m.get(b) || 0) + v); rest += v; } }
+      if (a < 1e-3) { m.set(A[0], 1); a = 1; for (const b of A.slice(1)) m.delete(b); }
+      if (rest < 0.4) { for (const b of [...m.keys()]) if (!A.includes(b)) m.delete(b); const c = S(M.sat((y - 1.10) / 0.16)), h = 1 - S(M.sat((y - 0.88) / 0.16)); m.set(2, c); m.set(1, Math.max(0, 1 - c - h)); m.set(0, h); rest = c + h + Math.max(0, 1 - c - h); }
+      const l = [...m].map(([b, v]) => [b, A.includes(b) ? v / a * want : v / rest * (1 - want)]).sort((x, z) => z[1] - x[1]).slice(0, 4), sum = l.reduce((s, x) => s + x[1], 0) || 1;
+      for (let j = 0; j < 4; j++) { si[k * 4 + j] = l[j] ? l[j][0] : 0; sw[k * 4 + j] = l[j] ? l[j][1] / sum : 0; }
+    }
+  }
   /** A jersey with, for every vertex, how far it lies from the collar, the hem and the cuff (rim.xyz),
    *  so that stripes run along the garment's own edges; and a dark base layer round the neck (rim.w). */
   L.clothGeo = (kind, lod) => once(`c:${kind}${lod}`, () => {
@@ -40,7 +58,7 @@
     // the base layer: rings from the chest up the neck, [height, half width, half depth, centre z, share of the neck bone]
     const RING = [[1.340, 0.112, 0.082, 0.128, 0], [1.372, 0.101, 0.079, 0.138, 0.25], [1.398, 0.094, 0.075, 0.147, 0.6], [1.424, 0.089, 0.072, 0.153, 0.9], [1.441, 0.0865, 0.070, 0.156, 1], [1.4435, 0.082, 0.066, 0.156, 1], [1.430, 0.079, 0.063, 0.155, 1]], SEG = lod ? 14 : 24, extra = lod > 1 ? 0 : RING.length * (SEG + 1), T = N + extra;
     const P = new Float32Array(T * 3), Q = new Float32Array(T * 3), U = new Float32Array(T * 2), SI = new Uint16Array(T * 4), SW = new Float32Array(T * 4), RM = new Float32Array(T * 4), I = [...ix];
-    P.set(p); Q.set(n); U.set(uv); SI.set(si); SW.set(sw);
+    P.set(p); Q.set(n); U.set(uv); sew(at, w, uv, si, sw, ix, N); SI.set(si); SW.set(sw);
     for (let k = 0; k < N; k++) { const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], arm = uv[k * 2 + 1] < 0.38; RM[k * 4] = arm ? 1 : near(collar, x, y, z); RM[k * 4 + 1] = arm ? 1 : near(hem, x, y, z); RM[k * 4 + 2] = arm ? near(cuff(uv[k * 2] < 0.5 ? 1 : -1) || hem, x, y, z) : 1; }
     if (extra) RING.forEach(([y, a, b, cz, nk], r) => { for (let j = 0; j <= SEG; j++) { const k = N + r * (SEG + 1) + j, t = j / SEG * M.PI2, c = Math.cos(t), e = Math.sin(t), q = r < 5 ? 1 : -1; P.set([a * c, y, cz + b * e], k * 3); const nl = Math.hypot(c / a, e / b); Q.set([q * c / a / nl, r > 3 && r < 6 ? 0.6 : 0.1, q * e / b / nl], k * 3); U.set([0.5, 0.39], k * 2); SI.set([2, 3, 0, 0], k * 4); SW.set([1 - nk, nk, 0, 0], k * 4); RM.set([1, 1, 1, 1], k * 4); if (r && j) { const u = k, v = k - 1, m = u - SEG - 1, o = v - SEG - 1; I.push(m, o, u, o, v, u); } } });
     const g = new T3.BufferGeometry(), A = (nm, arr, sz) => g.setAttribute(nm, new T3.BufferAttribute(arr, sz)); A('position', P, 3); A('normal', Q, 3); A('uv', U, 2); A('skinIndex', SI, 4); A('skinWeight', SW, 4); A('rim', RM, 4); g.setIndex(I); g.computeBoundingSphere(); return g;

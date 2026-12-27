@@ -89,11 +89,14 @@
   function skin(face) {
     if (skins.has(face)) return skins.get(face);
     const m = new T3.MeshStandardMaterial({ map: L.map('face_' + face, { color: true }), bumpMap: L.map('bump_' + face), bumpScale: 1.6, roughness: 0.50, metalness: 0, envMapIntensity: 1 });
-    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    // sweat: a film over the forehead, nose and upper lip, with beads that catch the lamps
+    m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      float bead(vec2 p) { vec2 i = floor(p), f = fract(p) - .5; float h = fract(sin(dot(i, vec2(127.1, 311.7)))*43758.5453), g = fract(h*57.31); vec2 o = vec2(h, g)*.5 - .25; return step(.62, g)*smoothstep(.22, .05, length(f - o)); }`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { vec2 q = vMapUv; float lum = dot(diffuseColor.rgb, vec3(.33)), film = .5 + .5*sin(q.x*19. + sin(q.y*13.)*1.7)*sin(q.y*23.); roughnessFactor = mix(.54, .36, film); float b = max(bead(q*150.), bead(q*230. + 7.)); roughnessFactor = mix(roughnessFactor, .10, b*.8); }`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_DIR_LIGHTS > 0
       { float n = dot(geometryNormal, directionalLights[0].direction), w = saturate((n+.45)/1.45) - saturate(n); reflectedLight.directDiffuse += diffuseColor.rgb*vec3(.34,.09,.05)*w*directionalLights[0].color; }
       #endif`); };
-    m.customProgramCacheKey = () => 'skin'; skins.set(face, m); return m;
+    m.customProgramCacheKey = () => 'skin2'; skins.set(face, m); return m;
   }
   const eyeMat = () => {
     const m = new T3.MeshStandardMaterial({ color: '#fff', roughness: 0.06, metalness: 0, envMapIntensity: 1.2 });
@@ -129,6 +132,9 @@
       const g = n => L.geo(this.kind + n + lod); this.a[0].geometry = L.clothGeo(this.kind, lod); this.a[1].geometry = g('_gear'); const h = this.a[2]; h.geometry = headGeo(this.info.face, lod); h.updateMorphTargets(); if (lod) h.morphTargetInfluences = undefined;
       if (lod === 0 && !this.teeth && this.kind !== 'goalie') { this.teeth = ['teethU', 'teethL', 'tongue'].map((k, i) => { const m = new T3.Mesh(partGeo(k, this.info.face), this.world.mats[i === 2 ? 'tongue' : 'teeth']); m.matrixAutoUpdate = false; m.layers.set(MAIN); m.frustumCulled = false; this.group.add(m); return m; }); }
       if (this.teeth) for (const m of this.teeth) m.visible = lod === 0;
+      const side = lod === 0 && this.kind !== 'goalie' && this.info.mark ? this.info.mark : 0; // a small cut on the cheekbone
+      if (side && !this.cut) { const h = D.heads, P = L.nums(h.pos[this.info.face]), e = h.eye[this.info.face][0]; let b = 9, at = null; for (let i = 0; i < P.length; i += 3) if (P[i + 2] > 0.03) { const d = Math.hypot(P[i] - 0.043, P[i + 1] - (e[1] - 0.030)) - P[i + 2] * 0.05; if (d < b) { b = d; at = [P[i], P[i + 1], P[i + 2]]; } } this.cut = new T3.Mesh(this.world.cutGeo || (this.world.cutGeo = new T3.SphereGeometry(1, 10, 6)), this.world.mats.cut); this.cut.matrixAutoUpdate = false; this.cut.layers.set(MAIN); this.cut.frustumCulled = false; this.cut.at = at; this.group.add(this.cut); }
+      if (this.cut) { this.cut.visible = !!side; this.cut.side = side; }
     }
     /** Take up a pose from F.between(). */
     set(q) {
@@ -138,9 +144,10 @@
       this.head.set(hf[0] * s, hf[3] * s, hf[6] * s, h[0], hf[1] * s, hf[4] * s, hf[7] * s, h[1], hf[2] * s, hf[5] * s, hf[8] * s, h[2], 0, 0, 0, 1);
       const c = at(B.spine); this.ball.center.set(c[0], c[1], c[2]);
       if (this.lod === 0) {
-        const m = this.a[2].morphTargetInfluences, e = q.face; if (m) for (let i = 0; i < 7; i++) m[i] = e[i];
-        if (this.teeth) { const open = e[2]; for (let i = 0; i < 3; i++) { const t = this.teeth[i].matrix; t.copy(this.head); if (i) t.multiply(J.makeRotationX(open * 0.20)).multiply(J2.makeTranslation(0, -open * 0.006, -open * 0.004)); this.teeth[i].matrixWorld.copy(t); } }
+        const m = this.a[2].morphTargetInfluences, e = q.face; if (m) for (let i = 0; i < 7; i++) m[i] = i === 3 ? e[3] * (1 - 0.45 * e[2]) : e[i];
+        if (this.teeth) { const open = e[2], shut = 1 - M.sat(open * 2.6 - 0.22 + e[3] * 0.25); for (let i = 0; i < 3; i++) { const t = this.teeth[i].matrix; this.teeth[i].visible = shut < 0.9; t.copy(this.head).multiply(J2.makeTranslation(0, (i ? -1 : 1) * 0.0025 * shut, -0.0085 * shut - 0.002)); if (i) t.multiply(J.makeRotationX(open * 0.20)).multiply(J2.makeTranslation(0, -open * 0.006, -open * 0.004)); this.teeth[i].matrixWorld.copy(t); } }
       }
+      if (this.cut && this.cut.visible) { const c = this.cut.at, m = this.cut.matrix; m.copy(this.head).multiply(J2.makeTranslation(c[0] * this.cut.side, c[1], c[2] - 0.0006)).multiply(J.makeRotationZ(this.cut.side * 0.5)).multiply(Q1.makeScale(0.0085, 0.0017, 0.0018)); this.cut.matrixWorld.copy(m); }
       const u = this.mats.cloth.userData.u, sp = q.speed || 0; u.uWind.value.set(0.004 * sp * (q.kindBack ? -0.5 : 1), 0.0022 + 0.0011 * sp, this.phase);
     }
     show(on) { if (on !== this.shown) { this.shown = on; this.group.visible = on; } }
@@ -154,7 +161,7 @@
     constructor(scene, quality) {
       this.scene = scene; this.rigs = new Map(); this.q = quality; this.tex = []; this.time = 0;
       this.mats = {
-        teeth: new T3.MeshStandardMaterial({ color: '#d9d3c4', roughness: 0.3 }), tongue: new T3.MeshStandardMaterial({ color: '#8e3b3a', roughness: 0.45 }),
+        teeth: new T3.MeshStandardMaterial({ color: '#d9d3c4', roughness: 0.3 }), cut: new T3.MeshStandardMaterial({ color: '#6d120f', roughness: 0.25 }), tongue: new T3.MeshStandardMaterial({ color: '#8e3b3a', roughness: 0.45 }),
         eye: eyeMat(), hair: new T3.MeshStandardMaterial({ color: '#fff', roughness: 0.55, side: T3.DoubleSide }),
         visor: new T3.MeshStandardMaterial({ color: '#0d1418', roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, side: T3.DoubleSide, envMapIntensity: 0.55, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }),
       };

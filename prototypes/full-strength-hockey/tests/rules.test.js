@@ -2,7 +2,7 @@
 // Question: Is a match more fun when what a player can do depends on where their head is looking?
 // Date: 2026-12-27
 'use strict';
-// The rulebook, one rule at a time. Run: node --test tests/
+// The rulebook, one rule at a time. Run: node --test tests/*.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
 globalThis.window = globalThis;

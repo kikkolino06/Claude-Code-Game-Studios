@@ -328,9 +328,11 @@ def paint(p, n, tag, fid, seed, eye, er, B, full, lashes):
     line = ys + .0062 * np.sin(t * 2.3) - .0052 * t ** 2
     thick = .0046 * (1 - .62 * t) * sstep(0, .10, t) * (1 - sstep(.94, 1, t))
     inside = 1 - sstep(thick * .55, thick * 1.35 + 1e-6, np.abs(y - line))
-    comb = .5 + .5 * np.sin((ax * .62 - (y - line) * (1.15 - .9 * t)) * 5200 + 2.5 * n2 + 3 * noise3(p, 300, seed + 3, 1))
-    br = inside * (.42 + .58 * comb) * (z > .05) * (ax > .009) * (ax < .051)
-    col = mix(hair * .85, br, .92)
+    lift = 1.0 - .75 * t                                                             # hairs stand up at the nose and lie flat at the tail
+    flow = np.stack([(ax * lift - (y - line) * 1.0) * 1.0, (ax + (y - line) * lift) * .16, np.sign(x) * .02], 1)
+    comb = sstep(-.35, .45, noise3(flow, 1500, seed + 3, 2))
+    br = inside * (.30 + .70 * comb) * (z > .05) * (ax > .009) * (ax < .051)
+    col = mix(hair * .8 + base * .08, br, .86)
     bump += br * .10
     # stubble and beard: jaw, chin and upper lip, never on the lips
     cheek = np.interp(ax, [0, .010, .022, .036, .052, .066, .080], [slit + .0135, slit + .0125, slit + .006, -.034, -.020, .004, .030])
@@ -342,16 +344,19 @@ def paint(p, n, tag, fid, seed, eye, er, B, full, lashes):
     shade = hair * .55 + base * V(.42, .44, .48) * .45
     col = mix(shade, zone * (.38 + .62 * dots), .62 * L["stubble"])
     if L["beard"]:
-        strands = .5 + .5 * np.sin((y * 1.0 + x * .35) * 4200 + 5 * noise3(p, 160, seed + 11, 2) + 3 * n3)
-        dens = sstep(.12, .5, zone) * L["beard"]
-        col = mix(hair * (.62 + .55 * strands)[:, None].mean() if False else hair * .9, dens * (.55 + .45 * strands), .96)
+        bend = p + .004 * np.stack([noise3(p, 90, seed + 11, 1), noise3(p, 90, seed + 12, 1) * 0, noise3(p, 90, seed + 13, 1)], 1)
+        strands = sstep(-.5, .6, noise3(bend * V(1, .14, 1), 1350, seed + 15, 2))      # hairs grow down the jaw
+        patch = sstep(-.9, .5, noise3(p, 130, seed + 17, 2) + 1.6 * zone - .6)
+        dens = sstep(.10, .95, zone) * L["beard"] * patch
+        tone = hair * .85 + base * .10
+        col = col + (tone[None] * (.72 + .56 * strands)[:, None] - col) * np.clip(dens * (.50 + .46 * strands), 0, .94)[:, None]
         bump += dens * (.06 + .16 * strands)
     bump += zone * dots * .06 * L["stubble"]
     # hair at the temples and the nape
     hz = sstep(.0, .010, ax - .058 + .10 * np.clip(z, -.1, .1) * (z > 0) + .003 * n2) * sstep(-.012, .012, y - .010 + .5 * np.clip(z - .015, 0, 1))
     nape = sstep(.006, -.012, z + .012) * sstep(-.074, -.050, y + .006 * n1) * (ax < .075)
     hz = np.maximum(hz * (z < .052), nape) * (tag == 0)
-    st = .5 + .5 * np.sin((x * .9 + z * 1.1 + y * .3) * 3600 + 4 * n2)
+    st = sstep(-.5, .6, noise3(p * V(1, 1, .16), 1300, seed + 19, 2))                 # combed back
     col = mix(hair * .8, hz * (.62 + .38 * st), .95)
     bump += hz * st * .10
     # hidden skin

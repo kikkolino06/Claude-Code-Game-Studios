@@ -27,6 +27,7 @@
   function skater(W, p) {
     const s = p.spec || (p.spec = new Float64Array(S.N)), hand = p.hand, size = p.info.size || 1;
     v.speed = H(p.vx, p.vz); v.ax = p.ax; v.az = p.az; v.phase = p.phase; v.drive = p.drive; v.back = p.back; v.stop = p.stop; v.cross = p.cross; v.crouch = p.crouch; v.twist = p.twist; v.hand = hand; v.pump = p.pump; v.pitch = p.pitch;
+    const ache = (p.ache = M.toward(p.ache || 0, p.hurt && !p.down ? 1 : 0, 0.03)); if (ache > 0) { v.crouch += 0.05 * ache; v.pitch += 0.40 * ache; v.drive *= 1 - 0.65 * ache; v.pump = 0; } // bent over, hardly pushing
     F.skateSpec(v, s);
     // the blade first, then the hands that hold it there
     const b = [p.bs * hand / size, p.by / size, p.bf / size], cy = s[S.CY], up = M.sat(p.by / 1.1);
@@ -39,8 +40,8 @@
     if (p.down) {
       const q = p.down, pose = q.pose === 'side' && q.dir > 0 ? flip(P.side) : P[q.pose], rise = q.rise || 0;
       T1.set(s);
-      if (rise <= 0) F.mix(s, T1, pose, M.ease(q.k));
-      else if (rise < 0.38) F.mix(s, pose, P.fours, M.ease(rise / 0.38)); else if (rise < 0.70) F.mix(s, P.fours, P.kneel, M.ease((rise - 0.38) / 0.32)); else F.mix(s, P.kneel, T1, M.ease((rise - 0.70) / 0.30));
+      if (rise <= 0) { F.mix(s, T1, pose, M.ease(q.k)); if (q.hurt) { const g = M.ease((q.t - q.stay * 0.5) / 1.3); if (g > 0 && q.pose !== 'fours') { T1.set(s); F.mix(s, T1, P.fours, g); } s[S.CP] += (0.05 + 0.10 * g) + 0.035 * Math.sin(q.t * 2.6); s[S.CY] += 0.05 * Math.sin(q.t * 1.9); } }
+      else if (rise < 0.38) F.mix(s, q.hurt ? P.fours : pose, P.fours, M.ease(rise / 0.38)); else if (rise < 0.70) F.mix(s, P.fours, P.kneel, M.ease((rise - 0.38) / 0.32)); else F.mix(s, P.kneel, T1, M.ease((rise - 0.70) / 0.30));
       w = rise > 0.7 ? 1 - M.ease((rise - 0.7) / 0.3) : M.ease(q.k);
     } else if (p.act && p.act.k === 'block') { T1.set(s); w = p.act.k2; F.mix(s, T1, P.block, w); }
     if (c > 0 && !p.down) {
@@ -81,6 +82,7 @@
     out[at] = out[at + 1] = Math.max(b, p.down && p.down.t < 0.3 ? 1 : 0);
     out[at + 2] = M.sat(0.10 + 0.40 * tired * (0.5 + 0.5 * Math.sin(W.t * 5.2 + id)) + 0.75 * c + 0.5 * shock);
     out[at + 3] = 0.85 * c; out[at + 4] = c > 0 ? 0 : M.sat((a && (a.k === 'shot' || a.k === 'check') ? 0.8 : 0) + (p.stagger > 0 ? 0.8 : 0));
+    if (p.hurt) { const k = 0.5 + 0.5 * Math.sin(W.t * 1.7 + id); out[at] = out[at + 1] = Math.max(out[at], 0.45 + 0.5 * k); out[at + 2] = 0.22 * k; out[at + 3] = 0; out[at + 4] = 0.9; out[at + 5] = 1; out[at + 6] = 0; return; }
     out[at + 5] = c > 0 ? 0 : p.goalie ? 0.35 : 0.25 + (a ? 0.4 : 0); out[at + 6] = Math.max(0.55 * c, shock);
   }
 

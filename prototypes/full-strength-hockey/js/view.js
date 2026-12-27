@@ -48,7 +48,7 @@
       const r = (this.r = new T3.WebGLRenderer({ canvas, antialias: !cheap && !q.post, powerPreference: 'high-performance', stencil: false }));
       r.shadowMap.enabled = q.shadow > 0; r.shadowMap.type = T3.PCFShadowMap; r.shadowMap.autoUpdate = false; r.toneMapping = T3.CustomToneMapping; r.info.autoReset = false; L.maxAniso = Math.min(q.aniso, r.capabilities.getMaxAnisotropy());
       this.scale = 1; this.scene = new T3.Scene(); this.scene.background = new T3.Color('#040507'); this.scene.fog = new T3.FogExp2('#0a0d13', 0.0052);
-      this.scene.environment = L.env = L.environment(r); this.scene.environmentIntensity = 0.36;
+      this.scene.environment = L.env = L.environment(r); this.scene.environmentIntensity = 0.62;
       this.camera = new T3.PerspectiveCamera(30, 1, 0.12, 160); this.camera.layers.enable(F.LAYER.MAIN);
       this.shade = new T3.PerspectiveCamera(1, 1, 0.1, 0.2); this.shade.position.y = -400; this.shade.layers.set(0); this.shade.layers.enable(F.LAYER.LIGHT); this.shade.updateMatrixWorld(); this.tiny = new T3.WebGLRenderTarget(4, 4);
       this.ice = new F.Ice(r, this.scene, q); this.arena = new F.Arena(r, this.scene, q); this.people = new F.People(this.scene, q); this.spray = new F.Spray(this.scene, q);
@@ -75,7 +75,7 @@
       const c = (this.fx = new FX.EffectComposer(this.r, { frameBufferType: T3.HalfFloatType, multisampling: q.msaa, depthBuffer: true, stencilBuffer: false }));
       c.addPass(new FX.RenderPass(this.scene, this.camera));
       if (q.ao) { const a = (this.ao = new FX.N8AOPostPass(this.scene, this.camera, W, H)), g = a.configuration; g.aoRadius = 0.55; g.distanceFalloff = 0.6; g.intensity = 2.6; g.color = new T3.Color('#0a1018'); g.halfRes = q.ao < 2; g.gammaCorrection = false; a.setQualityMode(q.ao < 2 ? 'Performance' : 'Medium'); c.addPass(a); }
-      if (q.dof) { this.dof = new FX.DepthOfFieldEffect(this.camera, { focusDistance: 5, focusRange: 6, bokehScale: 3.2, resolutionScale: 0.5 }); this.dofPass = new FX.EffectPass(this.camera, this.dof); this.dofPass.enabled = false; c.addPass(this.dofPass); }
+      if (q.dof) { this.dof = new FX.DepthOfFieldEffect(this.camera, { focusDistance: 5, focusRange: 6, bokehScale: 2.4, resolutionScale: 0.5 }); this.dofPass = new FX.EffectPass(this.camera, this.dof); this.dofPass.enabled = false; c.addPass(this.dofPass); }
       this.finish = new Finish(); const list = []; if (q.bloom) list.push((this.bloom = new FX.BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.55, luminanceSmoothing: 0.6, intensity: 0.42, radius: 0.66 })));
       c.addPass(new FX.EffectPass(this.camera, ...list, this.finish)); if (!q.msaa) c.addPass(new FX.EffectPass(this.camera, new FX.SMAAEffect({ preset: FX.SMAAPreset.MEDIUM })));
       c.setSize(W, H, false);
@@ -103,7 +103,7 @@
       if (ice.on) { ice.mirror.aim(camera); r.setRenderTarget(ice.mirror.rt); r.clear(); r.render(scene, ice.mirror.cam); } else if (this.q.shadow) { r.setRenderTarget(this.tiny); r.render(scene, this.shade); } r.setRenderTarget(null);
       if (this.fx) {
         const f = this.finish.uniforms; f.get('uExp').value = this.exposure; f.get('uFade').value = this.fade; f.get('uSeed').value = (arena.t * 60) % 997; const on = this.dof && o.focus > 0; if (this.dofPass) this.dofPass.enabled = !!on;
-        if (on) { const m = this.dof.cocMaterial; m.focusDistance = o.focus; m.focusRange = Math.max(1.2, o.focus * 0.55); }
+        if (on) { const m = this.dof.cocMaterial; m.focusDistance = o.focus; m.focusRange = Math.max(2.2, o.focus * 1.15); }
         this.fx.render(dt);
       } else { r.toneMapping = tone; r.toneMappingExposure = this.exposure * (1 - this.fade); r.render(scene, camera); }
       r.toneMapping = tone; this.calls = r.info.render.calls; this.tris = r.info.render.triangles;

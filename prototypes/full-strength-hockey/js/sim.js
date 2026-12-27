@@ -42,7 +42,7 @@
     const fx = Math.sin(p.h), fz = Math.cos(p.h);
     const vdx = sp > 0.25 ? p.vx / sp : fx, vdz = sp > 0.25 ? p.vz / sp : fz;
     const facing = vdx * fx + vdz * fz;                                   // 1 forwards, -1 backwards
-    let top = tune.topSpeed * (0.90 + 0.20 * a.speed) * legs * (w.hustle ? 1 : tune.cruise) * (carry ? tune.carrySpeed : 1);
+    let top = tune.topSpeed * (0.90 + 0.20 * a.speed) * legs * (w.hustle ? 1 : tune.cruise) * (carry ? tune.carrySpeed : 1) * (p.hurt ? 0.36 : 1);
     top *= facing < -0.2 ? tune.backSpeed : facing < 0.45 ? 0.86 : 1;
     if (p.head.up && carry) top *= 0.97;
     if (p.act && p.act.slow) top *= p.act.slow;
@@ -456,7 +456,7 @@
       p.x += b.nx * (r - b.d); p.z += b.nz * (r - b.d);
       if (vn < 0) {
         p.vx -= 1.12 * vn * b.nx; p.vz -= 1.12 * vn * b.nz;
-        if (vn < -2.4) { F.fx('bodyboards', { x: p.x - b.nx * r, z: p.z - b.nz * r, k: M.sat(-vn / 8) }); if (vn < -5.6 && !p.down) { p.stagger = Math.max(p.stagger, 0.4); if (vn < -7.6) knock(W, p, b.nx, b.nz, -vn); } }
+        if (vn < -2.4) { F.fx('bodyboards', { x: p.x - b.nx * r, z: p.z - b.nz * r, k: M.sat(-vn / 8) }); if (vn < -5.6 && !p.down) { p.stagger = Math.max(p.stagger, 0.4); if (vn < -7.6) { knock(W, p, b.nx, b.nz, -vn); if (W.risk) W.risk(p, { cause: 'boards', force: -vn }); } } }
       }
     }
     for (const s of [-1, 1]) {

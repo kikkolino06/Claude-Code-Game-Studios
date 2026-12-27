@@ -15,7 +15,7 @@
   F.Match = class {
     /** o: clubs [home, away], minutes, playoff, seed, users [{team}], levels [t0, t1], mode 'match' | 'shootout'. */
     constructor(o) {
-      this.o = Object.assign({ clubs: [0, 1], minutes: tune.periodMinutes, playoff: false, seed: 1, users: [], mode: 'match', goalies: [0, 0] }, o);
+      this.o = Object.assign({ clubs: [0, 1], minutes: tune.periodMinutes, playoff: false, seed: 1, users: [], mode: 'match', goalies: [0, 0], injuries: true }, o);
       this.club = this.o.clubs.slice();
       this.rand = F.stream(this.o.seed * 7919 + 13);
       this.rules = new F.Rules({ minutes: this.o.minutes, playoff: this.o.playoff, otMinutes: tune.overtimeMinutes });
@@ -55,7 +55,7 @@
     /** The skaters for the next shift, by situation, freshest good line first. */
     pick(t) {
       const n = this.rules.strength(t) + (this.goalies[t] ? 0 : 1), adv = this.rules.advantage(t), T = this.club[t], out = [];
-      const ok = p => !p.boxed && !out.some(q => q.p === p), fresh = l => l.reduce((s, p) => s + p.legs, 0) / l.length;
+      const ok = p => F.fit(p) && !out.some(q => q.p === p), fresh = l => l.reduce((s, p) => s + p.legs, 0) / l.length;
       const groups = (k, size) => { const list = []; for (let i = 0; i < k.length; i++) list.push({ i, l: k[i].map(info => this.men[t].find(p => p.info === info)) }); const pow = adv > 0 || n >= 6 || this.rules.isOvertime; return list.map(g => ({ ...g, v: fresh(g.l) - g.i * (pow ? 0.20 : 0.055) + (g.i === this.line[t][size] ? -0.05 : 0) })).sort((a, b) => b.v - a.v); };
       const FL = groups(F.TEAMS[T].F, 'F'), DL = groups(F.TEAMS[T].D, 'D'), nF = n >= 6 ? 4 : n === 5 ? 3 : n === 4 ? 2 : adv < 0 ? 1 : 2, nD = n >= 6 ? 2 : n - nF;
       const add = (list, count, slots) => { const all = list.flatMap(g => g.l).filter(ok); for (const s of slots) { if (count-- <= 0) break; const p = all.find(q => ok(q) && (q.info.pos === s || s === 'X')) || all.find(ok); if (p) out.push({ p, slot: s }); } };
@@ -74,12 +74,13 @@
       this.dot = dot; this.phase = 'setup'; this.phaseT = 0; this.cut++; this.ready = true; this.shootLive = false; this.goalNow = null;
       for (const n of this.nets) { n.off = 0; n.a = 0; n.push = [0, 0]; }
       const k = this.puck; Object.assign(k, F.makePuck()); this.lastTouch = null;
+      this.look = null; this.heal(); this.relieve();
       this.drawers = [null, null]; this.press = [null, null]; this.jumped = [0, 0];
       for (let t = 0; t < 2; t++) {
         const late = this.wantsExtra(t);
         if (!this.goalies[t] && !late) { this.goalies[t] = this.keepers[t][this.net[t]]; }
         if (this.goalies[t]) this.sendHome(this.goalies[t]);
-        const held = this.rules.noChange === t && this.skaters.some(p => p.team === t), old = this.skaters.filter(p => p.team === t && !p.leaving && !p.boxed), need = this.rules.strength(t) + (this.goalies[t] ? 0 : 1);
+        const held = this.rules.noChange === t && this.skaters.some(p => p.team === t), old = this.skaters.filter(p => p.team === t && !p.leaving && F.fit(p)), need = this.rules.strength(t) + (this.goalies[t] ? 0 : 1);
         let list = held && old.length === need ? old.map(p => ({ p, slot: p.slot })) : this.pick(t);
         const spots = this.drawSpots(t, dot), d = this.dir(t), h = Math.atan2(d, 0);
         this.skaters = this.skaters.filter(p => p.team !== t);
@@ -146,7 +147,7 @@
     }
     onShot(shot) { this.lastShot = shot; const p = shot.by; p.shots = (p.shots || 0) + 1; }
     onPass(p, q, seen) { this.stats[p.team].passes++; if (seen === 1) this.stats[p.team].looks++; const u = this.userOf(p); if (u && q) { u.next = q; if (!this.users.some(w => w !== u && w.p === q)) { u.p = q; u.took = this.t; } if (seen === 0) this.say('head', 'Blind pass', { team: p.team }); } }
-    onBlock(p) { this.say('small', 'Shot blocked', { team: p.team, who: p }); }
+    onBlock(p, v) { this.risk(p, { cause: 'block', force: v || 0 }); this.say('small', 'Shot blocked', { team: p.team, who: p }); }
     onSave(g, how, shot) {
       if (how === 'poke') { this.say('save', 'Poke check', { team: g.team, who: g }); return; }
       const wide = g.read && g.read.wide && g.shot === shot;
@@ -161,7 +162,7 @@
     onFreeze(g, pressed) { if (this.shootLive) return this.endShot(false); this.rules.freeze({ team: g.team, id: g.id, x: g.x, z: g.z, goalie: true, pressed }); }
     onGoalieContact(g, p, v) {
       if (!this.live) return;
-      g.bumpBy = p; g.bumpV = v;
+      g.bumpBy = p; g.bumpV = v; if (this.risk(g, { cause: 'goalie', force: v })) this.foul('goalieInterference', p, g);
       if (v > 4.2 && this.rand() < 0.4 && K.inCrease(g.x, g.z, F.guards(this, g))) this.foul('goalieInterference', p, g);
     }
     onNetOff(s, p) { this.rules.netMoved({ x: s * K.GOAL, z: p.z, team: p.team, id: p.id }); }
@@ -177,11 +178,13 @@
     onHit(i) {
       const { p, by, hit, saw, wall, checked, had } = i, t = by.team;
       if (by.team === p.team) return;
+      const at = F.toBody(p, by.x, by.z);
       if (checked) {
         by.hitAt = this.t;
         if (!saw && hit > tune.staggerHit) { this.stats[t].blind++; this.say('head', p.down ? 'Never saw it coming' : 'Blind-side hit', { team: t, who: by, on: p }); } else if (p.down) this.say('small', 'Big hit', { team: t, who: by, on: p });
         if (!this.live) return;
-        const from = F.toBody(p, by.x, by.z), behind = from[1] < -0.22 && Math.abs(from[0]) < 0.34, late = !had && this.t - (p.lostAt || -9) > 0.85, speed = H(by.vx, by.vz);
+        this.risk(p, { cause: 'hit', force: hit, saw: !!saw, wall: !!wall, behind: at[1] < -0.22 && Math.abs(at[0]) < 0.34 });
+        const from = at, behind = from[1] < -0.22 && Math.abs(from[0]) < 0.34, late = !had && this.t - (p.lostAt || -9) > 0.85, speed = H(by.vx, by.vz);
         if (behind && wall && hit > 3.6) this.foul(hit > 7 ? 'behind' : 'board', by, p);
         else if (wall && p.down && i.d > 0.7 && hit > 5.8 && this.rand() < 0.45) this.foul(hit > 8 ? 'boardMajor' : 'board', by, p);
         else if (late && hit > 2.0 && H(p.x - this.puck.x, p.z - this.puck.z) > 2.2) { if (this.rand() < 0.75) this.foul('interference', by, p); } else if (!saw && hit > 6.2 && this.rand() < 0.16) this.foul('head', by, p);
@@ -222,7 +225,7 @@
           this.dot = e.dot;
         } else if (e.t === 'penalty') {
           let p = this.find(e.team, e.id); const o = this.caller || F.nearestOfficial(this, k.x, k.z, 'referee');
-          if (e.served || !p || p.goalie) { const spare = this.men[e.team].filter(q => !q.boxed && !q.on); p = spare[Math.floor(this.rand() * spare.length)] || p; }
+          if (e.served || !p || p.goalie) { const spare = this.men[e.team].filter(q => F.fit(q) && !q.on); p = spare[Math.floor(this.rand() * spare.length)] || p; }
           const real = R.boxes[e.team].find(q => q.id === e.id && q.type === e.type && !q.man);
           if (real) real.man = p; if (p) { p.boxed = real || true; p.stats.pim += e.min; }
           this.box[e.team] = R.boxes[e.team].map(q => q.man).filter(Boolean);
@@ -266,7 +269,7 @@
     bench() {
       const out = [];
       for (let t = 0; t < 2; t++) {
-        const rest = this.men[t].filter(p => !p.boxed && !p.gone && !this.skaters.includes(p)).concat(this.keepers[t].filter(g => g !== this.goalies[t] && !g.gone));
+        const rest = this.men[t].filter(p => !p.boxed && !p.gone && !(p.hurt && p.hurt.sev > 1) && !this.skaters.includes(p)).concat(this.keepers[t].filter(g => g !== this.goalies[t] && !g.gone));
         rest.forEach((p, i) => { const slot = p.seat === undefined ? (p.seat = i) : p.seat; out.push({ key: p.key || t * 100 + p.info.num, who: p, goalie: !!p.goalie, size: p.goalie ? 1 : p.info.size || 1, x: Math.sign(BENCH[t]) * (1.75 + (slot % 14) * 0.555), y: 0.24, z: slot >= 14 ? -14.9 : -13.98, h: 0 }); });
         this.box[t].forEach((p, i) => { if (p && !this.skaters.includes(p)) out.push({ key: p.key || t * 100 + p.info.num, who: p, size: p.info.size || 1, x: BOX[t] + (i - 0.5) * 0.7, y: 0.24, z: 14.32, h: Math.PI }); });
       }
@@ -288,8 +291,8 @@
           if (!(ask || (over && safe && this.rand() < dt * 2.2)) || this.skaters.some(p => p.team === t && p.leaving && (p.slot === 'LD' || p.slot === 'RD') === !!gi) || this.rules.noChange === t) return;
           const deep = p => f.X(p.x) < -9 || (gi && f.X(p.x) > 16) || H(p.x - this.puck.x, p.z - this.puck.z) < 5 || this.puck.owner === p || (user && user.p === p && !ask);
           const out = g.filter(p => !deep(p)); if (!out.length) return;
-          const pool = this.men[t].filter(p => !p.on && !p.boxed && (p.info.pos === 'LD' || p.info.pos === 'RD') === !!gi).sort((a, b) => b.legs - a.legs - 0.0 + (b.info.a.sense - a.info.a.sense) * 0.1);
-          const club = F.TEAMS[this.club[t]], lines = gi ? club.D : club.F, next = lines.map(l => l.map(i => this.men[t].find(p => p.info === i))).filter(l => l.every(p => !p.on && !p.boxed)).sort((a, b) => b.reduce((s, p) => s + p.legs, 0) - a.reduce((s, p) => s + p.legs, 0))[0];
+          const pool = this.men[t].filter(p => !p.on && F.fit(p) && (p.info.pos === 'LD' || p.info.pos === 'RD') === !!gi).sort((a, b) => b.legs - a.legs - 0.0 + (b.info.a.sense - a.info.a.sense) * 0.1);
+          const club = F.TEAMS[this.club[t]], lines = gi ? club.D : club.F, next = lines.map(l => l.map(i => this.men[t].find(p => p.info === i))).filter(l => l.every(p => !p.on && F.fit(p))).sort((a, b) => b.reduce((s, p) => s + p.legs, 0) - a.reduce((s, p) => s + p.legs, 0))[0];
           out.forEach(p => { const n = (next && next.find(q => q.info.pos === p.slot && !q.on)) || (next && next.find(q => !q.on)) || pool.find(q => !q.on); if (!n) return; n.on = true; p.leaving = { x: BENCH[t] + this.rand.range(-2.6, 2.6), next: n, early: !user && this.rand() < 0.012 }; });
           if (ask) this.changeAsk[t] = 0;
         });
@@ -303,10 +306,10 @@
           const u = this.userOf(p); if (u) u.p = n;
         }
         if (l.early && !l.next && this.live && [p, l.on].some(q => H(q.x - this.puck.x, q.z - this.puck.z) < 2.4)) { l.early = false; this.rules.tooMany(p.team, p.x, p.z); }
-        if (d < 0.75 && !l.next) { this.skaters.splice(this.skaters.indexOf(p), 1); p.on = false; p.leaving = null; const u = this.userOf(p); if (u) u.p = l.on || this.nearest(u.team); }
+        if (d < 0.75 && !l.next) { this.skaters.splice(this.skaters.indexOf(p), 1); p.on = false; p.leaving = null; if (p.hurt) this.verdict(p); const u = this.userOf(p); if (u) u.p = l.on || this.nearest(u.team); }
       }
     }
-    nearest(t, not) { const k = this.puck; return this.skaters.filter(p => p.team === t && p !== not && !p.leaving && !this.users.some(u => u.p === p)).sort((a, b) => (F.reachTime(a, k.x, k.z)) - F.reachTime(b, k.x, k.z))[0] || this.skaters.find(p => p.team === t); }
+    nearest(t, not) { const k = this.puck; return this.skaters.filter(p => p.team === t && p !== not && !p.leaving && !p.hurt && !this.users.some(u => u.p === p)).sort((a, b) => (F.reachTime(a, k.x, k.z)) - F.reachTime(b, k.x, k.z))[0] || this.skaters.find(p => p.team === t && !p.hurt) || this.skaters.find(p => p.team === t); }
 
     // ---- an empty net ---------------------------------------------------------------------------------------------
     wantsExtra(t) {
@@ -319,7 +322,7 @@
         const g = this.goalies[t], R = this.rules, f = F.frameOf(this, t), delayed = R.pending.some(p => p.team !== t) && this.puck.owner && this.puck.owner.team === t;
         if (g && !g.pulled && g.state !== 'cover' && (delayed || (this.wantsExtra(t) && this.ai.poss === t && f.X(this.puck.x) > -2))) { g.pulled = true; g.benchX = BENCH[t]; g.back = delayed; }
         if (g && g.pulled && H(g.x - g.benchX, g.z - GATE) < 1.6) {
-          this.goalies[t] = null; const n = this.men[t].filter(p => !p.on && !p.boxed && p.info.pos !== 'LD' && p.info.pos !== 'RD').sort((a, b) => b.info.a.acc + b.legs * 0.3 - a.info.a.acc - a.legs * 0.3)[0];
+          this.goalies[t] = null; const n = this.men[t].filter(p => !p.on && F.fit(p) && p.info.pos !== 'LD' && p.info.pos !== 'RD').sort((a, b) => b.info.a.acc + b.legs * 0.3 - a.info.a.acc - a.legs * 0.3)[0];
           if (n && this.count(t) < R.strength(t) + 1) { this.place(n, g.benchX, GATE + 0.3, 0); n.vz = 3; n.slot = 'X'; n.on = true; n.entering = 0.4; n.shift = 0; this.skaters.push(n); this.say('small', 'Goalie to the bench: extra attacker', { team: t }); }
         }
       }
@@ -327,7 +330,7 @@
 
     // ---- one on one: penalty shots and the shootout -------------------------------------------------------------------
     startShot(team, id) {
-      const p = this.find(team, id) || this.men[team].filter(q => !q.boxed && !q.psDone).sort((a, b) => b.a.hands + b.a.acc - a.a.hands - a.a.acc)[0] || this.men[team][0], d = this.dir(team);
+      const p = this.find(team, id) || this.men[team].filter(q => F.fit(q) && !q.psDone).sort((a, b) => b.a.hands + b.a.acc - a.a.hands - a.a.acc)[0] || this.men[team][0], d = this.dir(team);
       p.psDone = true; this.shooter = p; this.phase = 'one'; this.phaseT = 0; this.cut++; this.skaters = [p]; p.on = true; this.dropper = null; this.shotOver = null; this.goalNow = null; this.ready = true;
       this.place(p, -d * 7.5, 0, Math.atan2(d, 0)); p.slot = 'C'; p.legs = 1; p.seen = {}; p.ps = null;
       Object.assign(this.puck, F.makePuck()); this.lastTouch = null;
@@ -377,6 +380,7 @@
         if (c && d < 0.8) { p.crouch = M.damp(p.crouch, 0.13, 6, dt); p.pitch = M.damp(p.pitch, 0.22, 6, dt); }
         return;
       }
+      if ((this.phase === 'dead' || this.phase === 'goal') && this.tend(p, dt)) return;
       const G = this.goalNow; p.wish.hustle = false; p.wish.brake = false; p.face = null; p.crouch = M.damp(p.crouch, 0, 5, dt); p.pitch = M.damp(p.pitch, 0, 5, dt);
       if ((this.phase === 'goal' && G && p.team === G.team) || (this.phase === 'final' && p.team === this.winner)) {
         const w = this.phase === 'final' ? this.goalies[this.winner] || p : G.who || p, i = this.skaters.indexOf(p);
@@ -399,6 +403,7 @@
       for (const p of this.skaters) {
         if (p.entering) p.entering = Math.max(0, p.entering - dt);
         if (this.live) { p.shift += dt; p.stats.toi += dt; }
+        if (p.hurt && play) { this.nurse(p); continue; }
         if (p.leaving && this.phase === 'play') continue;
         const u = this.userOf(p);
         if (k.owner === p) p.lostAt = this.t;
@@ -413,6 +418,7 @@
       this.hear();
       for (const l of this.men) for (const p of l) if (!p.on || !this.live) p.legs = Math.min(1, p.legs + tune.restBench * dt * (p.on ? 0.6 : 1));
       for (const n of this.nets) { n.shake = Math.max(0, n.shake - dt); if (n.off) { n.push[0] *= 0.97; n.push[1] *= 0.97; } }
+      if (this.tick % 60 === 0) this.heal();
       this.flow();
     }
     handPuck(o) { const k = this.puck; k.hand = { x: this.dot.x, y: 0.86, z: this.dot.z - 0.02 }; if (o && H(o.x - this.dot.x, o.z - this.dot.z) > 1.8) k.hand = { x: o.x, y: 1.0, z: o.z + 0.4 }; }
@@ -422,7 +428,7 @@
     }
     view() {
       const k = this.puck, ic = this.rules.icing; let race = null;
-      if (ic && ic.crossed) { const r = [0, 1].map(t => this.skaters.filter(p => p.team === t && !p.leaving && !p.down).map(p => ({ p, v: F.reachTime(p, k.x, k.z) })).sort((a, b) => a.v - b.v)[0]).filter(Boolean).sort((a, b) => a.v - b.v)[0]; if (r) race = { x: r.p.x, team: r.p.team }; }
+      if (ic && ic.crossed) { const r = [0, 1].map(t => this.skaters.filter(p => p.team === t && !p.leaving && !p.down && !p.hurt).map(p => ({ p, v: F.reachTime(p, k.x, k.z) })).sort((a, b) => a.v - b.v)[0]).filter(Boolean).sort((a, b) => a.v - b.v)[0]; if (r) race = { x: r.p.x, team: r.p.team }; }
       return { puck: k, carrier: k.owner ? { team: k.owner.team, id: k.owner.id } : null, race, goalieOut: this.goalies.map(g => !!g && g.state === 'play'),
         skaters: this.skaters.map(p => { const c = Math.cos(p.h) * 0.17; return { team: p.team, id: p.id, x: p.x, z: p.z, back: [p.x + c, p.x - c] }; }) };
     }

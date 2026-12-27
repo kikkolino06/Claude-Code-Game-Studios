@@ -95,6 +95,10 @@ window.CONFIG = {
   cuts: { value: 1, min: 0, max: 2, step: 0.1 },                    // how clearly blade marks show
   sightCone: { value: 0.5, min: 0, max: 1, step: 0.05 },            // the wedge that shows where your man is looking
 
+  // ---- injuries
+  injuryRate: { value: 1, min: 0, max: 4, step: 0.1 },              // how often a heavy blow hurts somebody
+  injuryTime: { value: 1, min: 0.2, max: 3, step: 0.1 },            // how long a man who is shaken up sits out
+
   // ---- sound
   crowdVolume: { value: 0.8, min: 0, max: 1.5, step: 0.05 },
   iceVolume: { value: 1.0, min: 0, max: 1.5, step: 0.05 },
