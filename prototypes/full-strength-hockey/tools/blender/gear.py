@@ -12,8 +12,11 @@ from shapes import *
 # Colour areas. The game paints them per team.
 Z = {n: i for i, n in enumerate([
     "none", "pants", "pantsStripe", "shell", "shellTrim", "glove", "gloveAccent", "palm", "sock", "sockA", "sockB",
-    "boot", "bootAccent", "holder", "steel", "strap", "pad", "padA", "padB", "cage", "foam", "trouser", "tape", "lace"])}
+    "boot", "bootAccent", "holder", "steel", "strap", "pad", "padA", "padB", "cage", "foam", "trouser", "tape", "lace",
+    "pg00", "pg01", "pg02", "pg10", "pg11", "pg12", "pg20", "pg21", "pg22", "liner", "netgap", "elastic"]
+    + [f"pg{a}{b}{c}" for c in "12" for a in "012" for b in "012"])}  # pg..: the goalie's three paint jobs, see goalie_gear.py
 S2 = {"L": 1.0, "R": -1.0}
+BUILD = {"skater": (1.0, False, 1.0), "goalie": (1.11, False, 1.02), "official": (1.0, True, .9)}  # padding, no pads at all, width of the pants
 OUT = {"L": -1.0, "R": 1.0}  # the outside of a leg along its bone's x (leg bones point down, so x points right)
 
 
@@ -30,12 +33,12 @@ def torso_pads(p, bulk=1.0, slim=False):
             d.append(ell(c, (q * .178, .160, 0), (.068, .066, .072)))
             d.append(rcone(c, (0, .205, -.01), (q * .15, .172, 0), .060, .062))
         return sunion(d, .07)
-    d = [ell(c, (0, .045, .012), (.200 * b, .205, .138 * b)), ell(s, (0, .05, .015), (.186 * b, .21, .142 * b)),
-         ell(h, (0, .02, 0), (.206, .17, .168)), rbox(c, (0, .055, -.066), (.155 * b, .145, .055), .05)]
+    d = [ell(c, (0, .045, .012), (.180 * b, .205, .126 * b)), ell(s, (0, .05, .013), (.166 * b, .21, .130 * b)),
+         ell(h, (0, .02, 0), (.190, .17, .156)), rbox(c, (0, .055, -.060), (.138 * b, .145, .052), .05)]
     for q in (1, -1):
-        d.append(ell(c, (q * .206 * b, .142, 0), (.100, .074, .106 * b)))
-        d.append(rcone(c, (0, .182, -.022), (q * .17, .150, 0), .056, .070))
-    return sunion(d, .055)
+        d.append(ell(c, (q * .196 * b, .138, 0), (.082, .066, .090 * b)))
+        d.append(rcone(c, (0, .180, -.022), (q * .17, .148, 0), .050, .060))
+    return sunion(d, .050)
 
 
 def arm_pads(p, n, bulk=1.0, slim=False):
@@ -43,17 +46,17 @@ def arm_pads(p, n, bulk=1.0, slim=False):
     if slim:
         return sunion([rcone(a, (0, 0, 0), (0, .30, 0), .060, .048), rcone(f, (0, 0, 0), (0, .27, 0), .048, .033)], .03)
     k = bulk
-    return sunion([rcone(a, (0, .0, 0), (0, .29, 0), .086 * k, .070 * k), ell(a, (0, .10, .008), (.080 * k, .11, .088 * k)),
-                   ell(f, (0, -.004, -.018), (.074 * k, .082, .074 * k)),
-                   rcone(f, (0, .02, 0), (0, .27, 0), .068 * k, .054 * k)], .035)
+    return sunion([rcone(a, (0, .0, 0), (0, .29, 0), .068 * k, .057 * k), ell(a, (0, .10, .006), (.064 * k, .11, .070 * k)),
+                   ell(f, (0, -.004, -.014), (.061 * k, .074, .062 * k)),
+                   rcone(f, (0, .02, 0), (0, .25, 0), .055 * k, .042 * k)], .035)
 
 
 def pants_solid(p, wide=1.0):
     h = loc(p, "hips")
-    d = [ell(h, (0, .005, 0), (.216 * wide, .20, .186)), rbox(h, (0, -.03, -.03), (.175 * wide, .12, .145), .09)]
+    d = [ell(h, (0, .005, 0), (.216 * wide, .20, .168)), rbox(h, (0, -.03, -.018), (.175 * wide, .12, .134), .09)]
     for n in "LR":
         t, q = loc(p, "thigh" + n), OUT[n]
-        leg = sunion([rcone(t, (q * .008, .02, 0), (q * .004, .36, 0), .134 * wide, .122 * wide),
+        leg = sunion([rcone(t, (q * .008, .02, 0), (q * .004, .36, 0), .128 * wide, .120 * wide),
                       ell(t, (q * .012, .19, .036), (.108 * wide, .19, .104)),
                       ell(t, (q * .055 * wide, .13, -.01), (.085, .17, .105))], .05)
         d.append(leg)
@@ -63,33 +66,42 @@ def pants_solid(p, wide=1.0):
 # ---------------------------------------------------------------- jersey (start shape for the cloth)
 
 
-def jersey_start(bulk=1.0, slim=False, cell=.0120, loose=.022):
+def jersey_start(bulk=1.0, slim=False, cell=.0120, loose=.017):
+    """The shirt before it falls: loose round the pads, a V at the neck, sleeves that end inside the glove's cuff."""
+    big = bulk > 1.05
+
     def fn(p):
         h = loc(p, "hips")
         base = torso_pads(p, bulk, slim)
         # below the chest the shirt hangs as one loose tube to the hem
-        k = V(.86, 1, 1)
-        top, low = loc(wld(V(0, .02, .0), "chest")[None], "hips")[0], V(0, -.27, .004)
+        k = V(.72 if big else .86 if slim else .80, 1, 1)
+        top, low = loc(wld(V(0, .02, .0), "chest")[None], "hips")[0], V(0, -.36 if big else -.27, .004)
         r = (bulk if not slim else .97)
-        base = smin(base, rcone(h * k, top * k, low, .156 * r, .180 * r), .10)
+        if big:                                                 # over a goalie's chest protector it hangs straight, and longer
+            base = smin(base, rcone(h * k, top * k, low, .162, .172), .08)
+        else:
+            base = smin(base, rcone(h * k, top * k, low, *((.146 * r, .172 * r) if slim else (.139, .160))), .10)
         for n in "LR":
             a, f = loc(p, "arm" + n), loc(p, "fore" + n)
             arm = arm_pads(p, n, bulk, slim)
-            tube = rcone(f, (0, .05, -.004), (0, .32, 0), .068 * (bulk if not slim else .82), .052 * (bulk if not slim else .72))
+            tube = rcone(f, (0, .05, -.004), (0, .32, 0), .058 * (bulk if not slim else .92), .040 * (bulk if not slim else .92))
             base = smin(base, smin(arm, tube, .03), .055)
         return base - (loose if not slim else .018)
 
     v, f = mesh_sdf(fn, (-.62, .55, -.55), (.62, 1.80, .75), cell)
-    keep = np.ones(len(v), bool)
+    v, f = biggest(v, f)
     h = loc(v, "hips")
-    keep &= h[:, 1] > -.205 + .018 * np.cos(np.arctan2(h[:, 0], h[:, 2]) * 2)
+    v, f = clip(v, f, h[:, 1] + (.285 if big else .200) - .018 * np.cos(np.arctan2(h[:, 0], h[:, 2]) * 2))
     nk = loc(v, "neck")
-    keep &= ~((nk[:, 1] > -.09) & (np.hypot(nk[:, 0], (nk[:, 2] - .012) * .92) < .078))
+    x, z = nk[:, 0], nk[:, 2] - .012
+    a = np.abs(np.arctan2(x, z))
+    hole = np.hypot(x, z * .92) - .0720 - .030 * np.clip(1 - a / .62, 0, 1) ** 1.1          # round, with a V in front
+    v, f = clip(v, f, np.where(nk[:, 1] > -.14, hole, 1.0))
     for n in "LR":
         fo = loc(v, "fore" + n)
-        near = np.hypot(fo[:, 0], fo[:, 2]) < .16
-        keep &= ~(near & (fo[:, 1] > .268))
-    return _keep(v, f, keep)
+        near = np.hypot(fo[:, 0], fo[:, 2]) < .14
+        v, f = clip(v, f, np.where(near, (.194 if not slim else .262) - fo[:, 1], .05))
+    return biggest(v, f)
 
 
 def _keep(v, f, keep):
@@ -105,6 +117,36 @@ def biggest(v, f):
     from scipy.sparse.csgraph import connected_components
     _, lab = connected_components(adjacency(len(v), f), directed=False)
     return _keep(v, f, lab == np.bincount(lab).argmax())
+
+
+def drapery(v):
+    """How far each point of a shirt is raised by its folds: pulls from the armpit, breaks in the
+    elbow, a twist round the upper arm and slack above the hem."""
+    warp = lambda p, k, s: np.sin(p @ V(1.0, .6, -.8) * k + s) + .6 * np.sin(p @ V(-.7, 1.1, .5) * k * 1.7 + 2 * s) + .4 * np.sin(p @ V(.4, -.9, 1.2) * k * 2.9 + 3 * s)
+    ridge = lambda u, w=.55: np.exp(-(np.sin(u) / w) ** 2)                       # rounded crest, broad valley
+    c, h, d = loc(v, "chest"), loc(v, "hips"), np.zeros(len(v))
+    arms = np.zeros(len(v))
+    for n in "LR":
+        q = S2[n]
+        a, o = loc(v, "arm" + n), loc(v, "fore" + n)
+        ra, ro = np.hypot(a[:, 0], a[:, 2]), np.hypot(o[:, 0], o[:, 2])
+        up = sstep(.13, .10, ra) * sstep(-.02, .06, a[:, 1]) * sstep(.33, .27, a[:, 1])
+        lo = sstep(.13, .10, ro) * sstep(-.01, .04, o[:, 1])
+        pa, po = np.arctan2(a[:, 0], a[:, 2]), np.arctan2(o[:, 0], o[:, 2])
+        d += up * (.0034 * ridge(pa * 1.5 + a[:, 1] * 15 + .55 * warp(v, 14, 1 + q)) * sstep(.02, .10, a[:, 1])
+                   + .0040 * ridge((a[:, 1] - .30) * 62 + 1.3 * np.cos(pa - 2.6) + .5 * warp(v, 17, 3 + q)) * sstep(.15, .26, a[:, 1]))
+        d += lo * (.0044 * ridge(o[:, 1] * 58 + 1.4 * np.cos(po) + .5 * warp(v, 17, 4 + q)) * sstep(.13, .03, o[:, 1])
+                   + .0026 * ridge(po * 1.5 - o[:, 1] * 17 + .5 * warp(v, 13, 5 + q)) * sstep(.04, .10, o[:, 1]) * sstep(.20, .16, o[:, 1]))
+        arms = np.maximum(arms, np.maximum(up, lo))
+        x, y = c[:, 0] * q - .175, c[:, 1] - .02                                     # pulled from the armpit across the chest and the back
+        r, w = np.hypot(x, y), np.arctan2(-x, -y)
+        d += (1 - np.maximum(up, lo)) * .0036 * ridge(w * 5.2 + .7 * warp(v, 9, 7 + 2 * q)) * sstep(.05, .10, r) * sstep(.34, .14, r) * (x < .06) * sstep(-.5, .2, w) * sstep(2.3, 1.7, w)
+    th = np.arctan2(h[:, 0], h[:, 2])
+    skirt = sstep(.10, -.10, h[:, 1]) * (1 - arms)
+    d += skirt * .0046 * ridge(th * 5.5 + .8 * warp(v, 8, 11) + h[:, 1] * 4)
+    belt = np.exp(-((h[:, 1] - .10) / .075) ** 2) * (1 - arms)
+    d += belt * .0030 * ridge(h[:, 1] * 46 + 1.2 * np.sin(th * 3 + 1) + .7 * warp(v, 10, 13))
+    return d * 1.9
 
 
 def jersey_weights(v, f=None):
@@ -128,6 +170,12 @@ def jersey_weights(v, f=None):
         k = np.exp(-((along - .15) / .07) ** 2) * sstep(.05, .16, c[:, 1]) * (along > 0) * .55
         out *= (1 - k[:, None])
         out[:, cl] += k
+    h = loc(v, "hips")                                                            # the skirt goes with the thighs under it, as the pants do
+    arm = out[:, [BONES.index(b + n) for b in ("arm", "fore", "clav") for n in "LR"]].sum(1)
+    down, side = .85 * sstep(.03, .16, .02 - h[:, 1]) * (1 - np.clip(arm * 3, 0, 1)), sstep(-.09, .09, h[:, 0])
+    out *= (1 - down)[:, None]
+    out[:, BONES.index("thighL")] += down * side
+    out[:, BONES.index("thighR")] += down * (1 - side)
     if f is not None:
         out = smooth(out, f, 6, .5)
     return out / out.sum(axis=1, keepdims=True)
@@ -191,38 +239,6 @@ def folds(v, rng, amp, freq):
     return s * amp
 
 
-# ---------------------------------------------------------------- shin pads in socks
-
-
-def sock(n, cell=.0055, slim=False):
-    def fn(p):
-        t, s = loc(p, "thigh" + n), loc(p, "shin" + n)
-        d = sunion([rcone(s, (0, .0, -.012), (0, .24, -.016), .070, .062), rcone(s, (0, .2, -.012), (0, .43, 0), .060, .046),
-                    rcone(s, (0, .03, .030), (0, .35, .014), .058, .044),
-                    ell(s, (0, -.012, .040), (.073, .088, .060)), ell(s, (0, .035, .052), (.060, .055, .044)),
-                    rcone(t, (0, .24, 0), (0, .43, 0), .082, .072)], .032)
-        for y in (.105, .335):                                    # bands of tape
-            d = d + .0035 * np.exp(-((s[:, 1] - y) / .010) ** 2)
-        d = smax(d, plane(s, (0, .418, 0), (0, 1, 0)), .008)
-        return smax(d, plane(t, (0, .25, 0), (0, -1, 0)), .008)
-
-    o = SK["shin" + n][0]
-    v, f = mesh_sdf(fn, o - V(.16, .46, .30), o + V(.16, .26, .22), cell)
-    v = smooth(v, f, 2, .4)
-    v = v + vnormals(v, f) * folds(v, np.random.default_rng(8 if n == "L" else 9), .0022, 9)[:, None]
-    W = chain_weights(v, ["thigh" + n, "shin" + n, "foot" + n], [.055, .02])
-
-    def zone(p, nn):
-        s = loc(p, "shin" + n)
-        y = s[:, 1]
-        z = np.full(len(p), Z["sock"])
-        z[(y > .165) & (y < .265)] = Z["sockA"]
-        z[(y > .182) & (y < .248)] = Z["sockB"]
-        z[(np.abs(y - .105) < .011) | (np.abs(y - .335) < .011)] = Z["tape"]
-        return z
-    return dict(name="sock" + n, v=v, f=f, W=W, zone=zone)
-
-
 # ---------------------------------------------------------------- skates
 
 
@@ -264,157 +280,16 @@ def slab(poly, thick, round_=.0012):
     return v, f
 
 
-def skate(n, goalie=False, cell=.0038):
-    b = "foot" + n
-    lift = .0 if not goalie else -.028
-
-    def boot(p):
-        q = loc(p, b)
-        x, y, z = q[:, 0], q[:, 1], q[:, 2]
-        w = 1.0
-        d = sunion([ell(q, (0, -.044, .152), (.043, .040, .052)),
-                    rcone(q, (0, -.040, .140), (0, -.028, .050), .037, .046),
-                    rcone(q, (0, -.026, .075), (0, .055, .022), .044, .052),
-                    rcone(q, (0, -.022, -.004), (0, .100, .000), .046, .059),
-                    rcone(q, (0, -.046, -.040), (0, .010, -.024), .036, .042)], .030)
-        d = smin(d, rbox(q, (0, .118, -.056), (.030, .052, .010), .009, rot("x", -10)), .014)    # tendon guard
-        d = smin(d, rbox(q, (0, .118, .062), (.044, .056, .010), .009, rot("x", 14)), .012)      # tongue
-        d = smax(d, -rcone(q, (0, .06, .002), (0, .24, .006), .046, .056), .004)                  # the opening
-        d = smax(d, -(y + .084), .006)
-        toe = np.exp(-((z - .140 - .30 * np.abs(x)) / .0035) ** 2) * (y < .02)
-        d = d + .003 * toe
-        d = d + .0022 * np.exp(-((y - .012 + .22 * z) / .0032) ** 2) * (z < .05)
-        for i in range(6):                                                                        # laces
-            zc, yc = .138 - i * .0165, -.004 + i * .0175
-            d = np.minimum(d, rcone(q, (-.022, yc - .001, zc), (.022, yc + .004, zc + .002), .0032, .0032) + .0)
-        return d
-
-    o = SK[b][0]
-    v, f = mesh_sdf(boot, o - V(.13, .10, .15), o + V(.13, .21, .27), cell)
-    v = smooth(v, f, 2, .35)
-
-    def zone(p, nn):
-        q = loc(p, b)
-        z = np.full(len(p), Z["boot"])
-        z[(q[:, 2] > .140 + .30 * np.abs(q[:, 0])) & (q[:, 1] < .012)] = Z["bootAccent"]
-        z[q[:, 1] < -.076] = Z["steel"] if goalie else Z["bootAccent"]
-        lace = (np.abs(q[:, 0]) < .024) & (q[:, 2] > .03) & (q[:, 1] > -.014) & (q[:, 1] < .10)
-        i = (q[:, 1] + .004) / .0175
-        z[lace & (np.abs(i - np.round(i)) < .24) & (nn @ SK[b][1][:, 2] > .1)] = Z["lace"]
-        return z
-    parts = [dict(name="boot" + n, v=v, f=f, W=only(len(v), b), zone=zone)]
-
-    # the holder: two towers joined by a bar, then the steel with a rocker curve
-    if goalie:
-        hold = [(-.085, -.082), (.170, -.082), (.196, -.100), (.186, -.118), (-.100, -.118), (-.104, -.098)]
-        steel_top, steel_h = -.116, .022
-    else:
-        hold = [(-.090, -.078), (-.016, -.078), (-.024, -.102), (.002, -.120), (.056, -.120), (.080, -.102), (.074, -.078),
-                (.182, -.078), (.192, -.092), (.196, -.116), (.190, -.140), (-.108, -.140), (-.114, -.120), (-.106, -.098)]
-        steel_top, steel_h = -.137, .028
-    hv, hf = slab(np.array(hold), .020 if not goalie else .030, .004)
-    parts.append(dict(name="holder" + n, v=wld(hv, b), f=hf, W=only(len(hv), b), zone=lambda p, nn: np.full(len(p), Z["holder"])))
-    bot = -LEN["ankle"]
-    zs = np.linspace(-.126, .210, 24)
-    curve = bot + .0025 * ((zs - .04) / .15) ** 2 + np.where(zs > .176, (zs - .176) ** 2 * 22, 0) + np.where(zs < -.104, (zs + .104) ** 2 * 20, 0)
-    steel = [(z, y) for z, y in zip(zs, curve)] + [(.200, steel_top), (-.118, steel_top)]
-    sv, sf = slab(np.array(steel), .0042, .0008)
-    parts.append(dict(name="steel" + n, v=wld(sv, b), f=sf, W=only(len(sv), b), zone=lambda p, nn: np.full(len(p), Z["steel"])))
-    return parts
-
-
 # ---------------------------------------------------------------- gloves, closed round the stick
 
 
 GRIP = V(0, .088, -.036)  # where the shaft passes through the hand, along the hand's x
 
 
-def glove(n, cell=.0036):
-    b, t = "hand" + n, (1.0 if n == "L" else -1.0)  # t: which way the thumb points along x
-
-    def fn(p):
-        q = loc(p, b)
-        q = q * V(t, 1, 1)
-        y = q[:, 1]
-        d = rbox(q, (0, .045, -.004), (.045, .056, .026), .022)
-        for yy, h in ((.004, .017), (.040, .017), (.075, .016)):                          # back-of-hand rolls
-            d = smin(d, rbox(q, (0, yy, .026), (.050, h, .017), .0145), .004)
-        for i, x in enumerate((-.0370, -.0125, .0120, .0360)):                             # fingers
-            r, k = (.0150, .0160, .0160, .0150)[i], (-.004, .002, .003, 0)[i]
-            a = [(x, .098, .014), (x, .134 + k, -.012), (x, .124 + k, -.052), (x * .97, .084, -.066)]
-            fg = np.minimum(np.minimum(rcone(q, a[0], a[1], r * 1.13, r * 1.13), rcone(q, a[1], a[2], r * 1.08, r)), rcone(q, a[2], a[3], r, r * .92))
-            d = smin(d, fg, .003)
-        th = np.minimum(rcone(q, (.040, .030, -.008), (.062, .070, -.028), .019, .0185), rcone(q, (.062, .070, -.028), (.036, .104, -.060), .0180, .0155))
-        d = smin(d, th, .008)
-        e = q * V(1, 1, 1.12)                                                              # flared cuff
-        cuff = rcone(e, (0, -.080, 0), (0, -.012, 0), .068, .050)
-        cuff = smax(cuff, plane(q, (0, -.088, 0), (0, -1, 0)), .006)
-        cuff = smax(cuff, -rcone(e, (0, -.16, 0), (0, -.03, 0), .066, .040), .004)
-        d = smin(d, cuff, .010)
-        d = d + .0030 * np.exp(-((y + .030) / .0040) ** 2) * (q[:, 2] > -.02)
-        return smax(d, -rcone(q, (-.2, GRIP[1], GRIP[2]), (.2, GRIP[1], GRIP[2]), .0145, .0145), .002)
-
-    o = SK[b][0] + SK[b][1] @ V(0, .02, 0)
-    v, f = mesh_sdf(fn, o - .17, o + .17, cell)
-    v, f = biggest(v, f)
-    v = smooth(v, f, 2, .35)
-    y = loc(v, b)[:, 1]
-    W = np.zeros((len(v), len(BONES)))
-    k = sstep(-.10, -.02, y)
-    W[:, BONES.index(b)] = .35 + .65 * k
-    W[:, BONES.index("fore" + n)] = .65 * (1 - k)
-
-    def zone(p, nn):
-        q, m = loc(p, b), nn @ SK[b][1]
-        z = np.full(len(p), Z["glove"])
-        z[(q[:, 1] < -.030)] = Z["gloveAccent"]
-        z[(np.abs(q[:, 1] - .040) < .015) & (q[:, 2] > .012)] = Z["gloveAccent"]
-        inside = (q[:, 2] < -.012) & (m[:, 2] < -.25) | ((q[:, 2] < -.03) & (q[:, 1] < .10) & (m[:, 1] < .2))
-        z[inside & (q[:, 1] > -.03)] = Z["palm"]
-        return z
-    return dict(name="glove" + n, v=v, f=f, W=W, zone=zone)
-
-
 # ---------------------------------------------------------------- helmet
 
 HC = V(0, .060, .012)          # centre of the skull in the head frame
 HR = V(.0835, .099, .1055)     # skull radii every face is fitted to under the shell
-
-
-def helmet(cell=.0030):
-    def fn(p):
-        q = loc(p, "head")
-        x, y, z = q.T
-        out = ell(q, HC + V(0, .004, -.002), HR + V(.021, .024, .022))
-        out = smin(out, ell(q, HC + V(0, -.016, -.050), V(.094, .088, .082)), .02)       # back of the skull
-        ax, skin = np.abs(x), out
-        # edge: high over the brow, down in front of and behind the ears
-        a = np.arctan2(ax, z)                                                              # 0 front, pi back
-        edge = np.interp(a, [0, .55, .95, 1.25, 1.55, 1.95, 2.35, np.pi], [.064, .060, .034, .000, -.004, .010, -.012, -.022])
-        out = smax(out, edge - y, .006)
-        out = smax(out, -ell(q, HC + V(0, -.004, 0), HR + V(.0125, .0125, .0125)), .002)  # hollow
-        # sculpted lines: centre ridge, side channels, vents, the seam between the shells
-        out = out - .0035 * np.exp(-(ax / .016) ** 2) * sstep(.04, .10, y)
-        out = out + .0035 * np.exp(-((ax - .040 - .10 * np.clip(-z, 0, .1)) / .0045) ** 2) * sstep(.09, .115, y)
-        out = out + .0030 * np.exp(-((z + .006 + .25 * (ax - .05)) / .0025) ** 2) * sstep(.03, .05, y)
-        for cx, cy, cz, l in ((.024, .150, .070, .020), (.024, .164, .012, .020), (.024, .152, -.055, .022),
-                              (.066, .118, .058, .015), (.070, .128, -.030, .018), (.058, .098, -.088, .014)):
-            s = np.maximum(np.abs(z - cz) - l, 0) ** 2 + ((ax - cx) / .85) ** 2
-            out = smax(out, -np.maximum(np.sqrt(np.maximum(s, 0)) - .0058, -(skin + .0068)), .002)
-        return out
-
-    o = SK["head"][0]
-    v, f = mesh_sdf(fn, o + V(-.14, -.06, -.17), o + V(.14, .20, .17), cell)
-    v, f = biggest(v, f)
-    v = smooth(v, f, 2, .35)
-
-    def zone(p, nn):
-        q = loc(p, "head")
-        z = np.full(len(p), Z["shell"])
-        inner = ell(q, HC, HR + V(.0165, .0165, .0165)) < 0
-        z[inner] = Z["foam"]
-        return z
-    return dict(name="helmet", v=v, f=f, W=only(len(v), "head"), zone=zone)
 
 
 def visor(nu=26, nv=9):
@@ -468,196 +343,16 @@ def strap():
     return dict(name="strap", v=v, f=f, W=only(len(v), "head"), zone=lambda p, n: np.full(len(p), Z["strap"]))
 
 
-# ---------------------------------------------------------------- goalie equipment
-
-
-def leg_pad(n, cell=.0055):
-    """Goalie leg pad: rigid on the shin, its face to the front, a taller thigh rise, a boot break."""
-    b, o_ = "shin" + n, OUT[n]
-
-    def fn(p):
-        q = loc(p, b)
-        x, y, z = q[:, 0] * o_, q[:, 1], q[:, 2]                     # x > 0: the outside of the leg
-        # the face bows: forward over the knee and again over the toe
-        bow = .030 * np.exp(-((y + .02) / .10) ** 2) + np.where(y > .325, (y - .325) * 1.02, 0) + np.where(y < -.10, (y + .10) ** 2 * -1.1, 0)
-        r = np.column_stack([x, y, z - bow])
-        d = rbox(r, (.0, .135, .100), (.142, .395, .040), .032)
-        edge = rcone(r, (.128, -.235, .126), (.128, .470, .122), .026, .024)     # outer roll
-        d = smin(d, edge, .012)
-        d = smin(d, rcone(r, (-.128, -.19, .118), (-.128, .30, .116), .018, .018), .014)
-        for yy in (-.115, -.055, .005, .065):                                      # knee rolls
-            d = d + .0065 * np.exp(-((y - yy) / .0052) ** 2) * (z > .06) * (x < .10)
-        d = d + .0045 * np.exp(-((x - .098) / .0042) ** 2) * (z > .06)
-        for yy, k in ((.215, .35), (.345, -.35)):                                  # stitched panels
-            d = d + .0035 * np.exp(-((y - yy - k * x) / .0040) ** 2) * (z > .06) * (x < .10)
-        back = np.minimum(rbox(q, (0, .17, .028), (.098, .20, .046), .035), rbox(q, (-.075 * o_, .0, .015), (.034, .075, .062), .028))
-        d = smin(d, back, .020)
-        d = smax(d, -rcone(q, (0, -.05, -.020), (0, .44, -.012), .078, .060), .010)  # room for the leg
-        return d
-
-    o = SK[b][0]
-    f3 = SK[b][1]
-    corners = np.array([wld(V(x, y, z), b) for x in (-.22, .22) for y in (-.32, .60) for z in (-.10, .36)])
-    v, f = mesh_sdf(fn, corners.min(0), corners.max(0), cell)
-    v, f = biggest(v, f)
-    v = smooth(v, f, 2, .35)
-
-    def zone(p, nn):
-        q, m = loc(p, b), nn @ f3
-        x, y = q[:, 0] * o_, q[:, 1]
-        z = np.full(len(p), Z["pad"])
-        z[(x > .098)] = Z["padA"]
-        z[(np.abs(y - .28 - .35 * x) < .040) & (x < .098)] = Z["padA"]
-        z[(np.abs(y - .28 - .35 * x) < .016) & (x < .098)] = Z["padB"]
-        z[(y < -.175) & (x < .098)] = Z["padA"]
-        z[(y > .455)] = Z["padA"]
-        z[(m[:, 2] < -.2) | (q[:, 2] < .035)] = Z["foam"]
-        return z
-    return dict(name="pad" + n, v=v, f=f, W=only(len(v), b), zone=zone)
-
-
-def blocker(n="R", cell=.0045):
-    """Stick-hand glove behind a rectangular board on the back of the hand."""
-    b = "hand" + n
-    g = glove(n, cell)
-
-    def fn(p):
-        q = loc(p, b)
-        x, y, z = q.T
-        bow = np.where(y < -.03, (y + .03) ** 2 * 1.3, 0) + np.where(y > .11, (y - .11) ** 2 * -1.6, 0)
-        d = rbox(np.column_stack([x, y, z - bow]), (0, .015, .066), (.102, .195, .017), .015)
-        for yy in (-.085, .095):
-            d = d + .0035 * np.exp(-((y - yy) / .004) ** 2) * (z > .06)
-        side = rbox(q, (.080 * (1 if n == "R" else -1), .05, .030), (.014, .07, .036), .012)
-        return smin(d, side, .01)
-
-    o = SK[b][0]
-    v, f = mesh_sdf(fn, o - .26, o + .26, cell)
-    v = smooth(v, f, 2, .35)
-
-    def zone(p, nn):
-        q = loc(p, b)
-        x, y = q[:, 0], q[:, 1]
-        z = np.full(len(p), Z["pad"])
-        z[np.abs(y - .005 - .55 * x) < .050] = Z["padA"]
-        z[np.abs(y - .005 - .55 * x) < .020] = Z["padB"]
-        z[(y > .165) | (y < -.145)] = Z["padA"]
-        z[q[:, 2] < .046] = Z["foam"]
-        return z
-    return [g, dict(name="blocker", v=v, f=f, W=only(len(v), b), zone=zone)]
-
-
-def catcher(n="L", cell=.0045):
-    """Catching glove: an open bowl facing the palm side with a laced pocket and a cuff."""
-    b, t = "hand" + n, (1.0 if n == "L" else -1.0)
-
-    def fn(p):
-        q = loc(p, b) * V(t, 1, 1)
-        x, y, z = q.T
-        body = ell(q, (.018, .105, -.004), (.150, .185, .082))
-        bowl = ell(q, (.030, .118, -.070), (.128, .160, .100))
-        d = smax(body, -bowl, .014)
-        d = smax(d, -(z + .058) - .10 * np.abs(y - .1), .010)
-        rim = np.abs(np.hypot((x - .018) / .150, (y - .105) / .185) - 1) * .16
-        d = smin(d, np.maximum(np.hypot(rim, z + .040) - .0105, -(y + .06)), .010)
-        cuff = rbox(np.column_stack([x, y, z - .010]), (.012, -.060, .018), (.090, .070, .021), .018)
-        d = smin(d, cuff, .016)
-        under = rbox(q, (.0, -.050, -.034), (.062, .060, .014), .012)
-        d = smin(d, under, .02)
-        for k in range(5):                                                       # finger breaks on the back
-            d = d + .003 * np.exp(-((x + .055 - k * .030 - .15 * (y - .1)) / .0040) ** 2) * (z > .03) * (y > .05)
-        lace = np.minimum(np.abs(((x + y) * 34) % 1 - .5), np.abs(((x - y) * 34) % 1 - .5))
-        pocket = np.exp(-(((x - .085) / .05) ** 2 + ((y - .215) / .06) ** 2))
-        return d + .004 * pocket * (lace > .3)
-
-    o = SK[b][0] + SK[b][1] @ V(.02 * t, .08, 0)
-    v, f = mesh_sdf(fn, o - .27, o + .27, cell)
-    v, f = biggest(v, f)
-    v = smooth(v, f, 2, .35)
-
-    def zone(p, nn):
-        q = loc(p, b) * V(t, 1, 1)
-        x, y, zz = q.T
-        z = np.full(len(p), Z["pad"])
-        z[(y < -.005)] = Z["padA"]
-        z[(np.abs(y + .035) < .014)] = Z["padB"]
-        rim = np.hypot((x - .018) / .150, (y - .105) / .185)
-        z[(rim > .92) & (y > .0)] = Z["padA"]
-        z[(((x - .085) / .055) ** 2 + ((y - .215) / .065) ** 2 < 1)] = Z["palm"]
-        z[(ell(q, (.030, .118, -.070), (.128, .160, .100)) < .006) & (rim < .90)] = Z["palm"]
-        return z
-    return dict(name="catcher", v=v, f=f, W=only(len(v), b), zone=zone)
-
-
-def mask(cell=.0032):
-    """Goalie mask: a full shell with a face opening, a wire cage and a throat guard."""
-    def fn(p):
-        q = loc(p, "head")
-        x, y, z = q.T
-        ax = np.abs(x)
-        top = ell(q, HC + V(0, .006, .004), HR + V(.026, .028, .030))
-        jaw = ell(q, V(0, -.050, .052), V(.092, .092, .098))
-        out = smin(top, jaw, .045)
-        inner = smin(ell(q, HC + V(0, .002, .002), HR + V(.016, .017, .017)), ell(q, V(0, -.050, .050), V(.080, .088, .085)), .045)
-        d = smax(out, -inner, .002)
-        d = smax(d, -(y + .118 - .30 * np.clip(-z, 0, .2)), .004)                        # open below
-        d = smax(d, -(z + .010 + np.where(y > .050, -9, 0)) - 0 * x, .004) if False else d
-        a = np.arctan2(ax, z)                                                              # behind the ears: open
-        d = smax(d, np.where(y < .045, a - 1.72, a - 9), .004)
-        eye = np.hypot(np.maximum(ax - .030, 0) / 1.0, np.maximum(np.abs(y + .012) - .030, 0)) - .042
-        d = smax(d, -np.where(z > .04, eye, 1), .004)                                      # face opening
-        d = d - .0032 * np.exp(-((eye - .010) / .0065) ** 2) * (z > .03)                   # rolled edge
-        for zz in (.03, -.03):
-            s = np.maximum(np.abs(z - zz) - .012, 0) ** 2 + (ax - .034) ** 2
-            d = smax(d, -np.maximum(np.sqrt(s) - .006, -(out + .0070)), .002)
-        d = d - .0028 * np.exp(-(ax / .010) ** 2) * sstep(.09, .13, y)
-        return d
-
-    o = SK["head"][0]
-    v, f = mesh_sdf(fn, o + V(-.15, -.16, -.17), o + V(.15, .21, .20), cell)
-    v, f = biggest(v, f)
-    v = smooth(v, f, 2, .35)
-
-    def zone(p, nn):
-        q = loc(p, "head")
-        x, y, zz = q.T
-        ax = np.abs(x)
-        z = np.full(len(p), Z["shell"])
-        ang = np.arctan2(ax, zz)
-        z[np.abs(y - .055 + .16 * (ang - 1.0)) < .020] = Z["shellTrim"]
-        z[(y < -.050) & (ang > .45)] = Z["shellTrim"]
-        z[(ax < .014) & (y > .09)] = Z["shellTrim"]
-        inner = smin(ell(q, HC + V(0, .002, .002), HR + V(.0185, .0195, .0195)), ell(q, V(0, -.050, .050), V(.0825, .0905, .0875)), .045) < 0
-        z[inner] = Z["foam"]
-        return z
-    parts = [dict(name="mask", v=v, f=f, W=only(len(v), "head"), zone=zone)]
-
-    # the cage: bent wires over the opening
-    def surf(a, y):
-        k = 1 - .10 * max(0, -y - .02) / .05
-        return V(np.sin(a) * .098 * k, y, .034 + np.cos(a) * .113 * k)
-    wires = []
-    for y in (.052, .022, -.010, -.034, -.058, -.080):
-        w = .66 if y > -.04 else .56
-        wires.append([surf(a, y - .006 * np.cos(a * 2.2)) for a in np.linspace(-w, w, 13)])
-    for a0 in (-.42, -.16, .16, .42):
-        wires.append([surf(a0 * (1 + .10 * np.cos(t * 1.4)), y) for t, y in zip(np.linspace(-1, 1, 11), np.linspace(.062, -.088, 11))])
-    vs, fs = [], []
-    for w in wires:
-        tv, tf = tube(np.array(w), .0024, 6)
-        vs.append(tv); fs.append(tf)
-    cv, cf, _ = merge([(a, b, {}) for a, b in zip(vs, fs)])
-    parts.append(dict(name="cage", v=wld(cv, "head"), f=cf, W=only(len(cv), "head"), zone=lambda p, n: np.full(len(p), Z["cage"])))
-    return parts
+# ---------------------------------------------------------------- wire
 
 
 def tube(P, r, k=6):
     T = np.gradient(P, axis=0)
     T /= np.linalg.norm(T, axis=1, keepdims=True)
-    ref = V(0, 1, 0) if abs(T[0, 1]) < .9 else V(1, 0, 0)
+    a = np.cross(T[0], V(0, 1, 0) if abs(T[0, 1]) < .9 else V(1, 0, 0))
     v, f = [], []
-    for i, (p, t) in enumerate(zip(P, T)):
-        a = unit(np.cross(t, ref)); b = np.cross(t, a)
+    for i, (p, t) in enumerate(zip(P, T)):                                                          # the frame is carried along, so it never flips
+        a = unit(a - t * (a @ t)); b = np.cross(t, a)
         for j in range(k):
             w = 2 * np.pi * j / k
             v.append(p + r * (np.cos(w) * a + np.sin(w) * b))

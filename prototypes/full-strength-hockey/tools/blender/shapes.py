@@ -260,3 +260,88 @@ def top4(W):
     w = np.take_along_axis(W, i, 1)
     w = np.where(w < 0.02, 0, w)
     return i, w / np.maximum(w.sum(axis=1, keepdims=True), 1e-9)
+
+
+# ---------------------------------------------------------------- lines, seams and grain
+
+
+def bump(d, w):
+    return np.exp(-(d / w) ** 2)
+
+
+def inside(P, u, v):
+    """Which points (u, v) lie in the polygon P."""
+    P = np.asarray(P, float)
+    c = np.zeros(len(u), bool)
+    for (x0, y0), (x1, y1) in zip(P, np.roll(P, -1, 0)):
+        if y0 == y1:
+            continue
+        c ^= ((y0 > v) != (y1 > v)) & (u < (x1 - x0) * (v - y0) / (y1 - y0) + x0)
+    return c
+
+
+def polyline(P, x, y):
+    """Distance to a line of points, and how far along it."""
+    P = np.asarray(P, float)
+    best, at, L = np.full(len(x), 9.0), np.zeros(len(x)), 0.0
+    for a, b in zip(P[:-1], P[1:]):
+        d, l = b - a, np.linalg.norm(b - a)
+        t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (l * l), 0, 1)
+        r = np.hypot(x - a[0] - t * d[0], y - a[1] - t * d[1])
+        at = np.where(r < best, L + t * l, at)
+        best = np.minimum(best, r)
+        L += l
+    return best, at
+
+
+def stitched(d, s, pitch=.0075):
+    """Height of a sewn seam: the leather pulled in, the thread lying on it."""
+    t = np.abs((s / pitch) % 1 - .5)
+    return -.0011 * bump(d, .0026) + .0012 * bump(d, .0012) * sstep(.46, .34, t)
+
+
+def rrect(x, y, hx, hy, r):
+    a, b = np.abs(x) - hx + r, np.abs(y) - hy + r
+    return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
+
+
+def grain(p, size=.0022, h=.00006):
+    """The fine pebble of synthetic leather."""
+    q = p / size
+    return h * (np.sin(q[:, 0] * 2.1 + 1.7 * np.sin(q[:, 1] * 1.3)) * np.sin(q[:, 1] * 2.3 + 1.9 * np.sin(q[:, 2] * 1.7)) + np.sin(q[:, 2] * 2.2 + 1.3 * np.sin(q[:, 0] * 1.9)) * .6)
+
+
+def soft(x, k):
+    """A bend that starts gently: 0 below nought, x above."""
+    return k * np.logaddexp(0, x / k)
+
+
+def clip(v, f, g):
+    """Cut a mesh along g = 0 and keep the side where g is positive; the new edge is smooth, not stepped."""
+    s = g > 0
+    new, cut = {}, []
+    pts = list(v)
+
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in new:
+            t = np.clip(g[a] / (g[a] - g[b]), .02, .98)
+            new[k] = len(pts)
+            pts.append(v[a] + (v[b] - v[a]) * t)
+        return new[k]
+    keep = f[s[f].all(1)]
+    for t in f[s[f].any(1) & ~s[f].all(1)]:
+        t = list(t)
+        while not (s[t[0]] and not s[t[2]]):                      # turn it until the kept corners come first
+            t = t[1:] + t[:1]
+        if s[t[1]]:
+            p, q = mid(t[1], t[2]), mid(t[2], t[0])
+            cut += [(t[0], t[1], p), (t[0], p, q)]
+        else:
+            cut.append((t[0], mid(t[0], t[1]), mid(t[2], t[0])))
+    f = np.concatenate([keep, np.array(cut, int).reshape(-1, 3)])
+    pts = np.array(pts)
+    used = np.unique(f)
+    m = -np.ones(len(pts), int)
+    m[used] = np.arange(len(used))
+    return pts[used], m[f]

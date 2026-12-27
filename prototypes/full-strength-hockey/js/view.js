@@ -25,7 +25,7 @@
       const mat3 IN = mat3(vec3(.856627153315983,.137318972929847,.11189821299995), vec3(.0951212405381588,.761241990602591,.0767994186031903), vec3(.0482516061458583,.101439036467562,.811302368396859));
       const mat3 OUT = mat3(vec3(1.1271005818144368,-.1413297634984383,-.14132976349843826), vec3(-.11060664309660323,1.157823702216272,-.11060664309660294), vec3(-.016493938717834573,-.016493938717834257,1.2519364065950405));
       c = IN*(S2R*max(c, 0.)); c = clamp((log2(max(c, 1e-10))+12.47393)/16.5, 0., 1.); c = fshCurve(c);
-      c = pow(max(c, 0.), vec3(1.30)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + (c-l)*1.30;
+      c = pow(max(c, 0.), vec3(1.42)); c = 1. - pow(1. - min(c, 1.), vec3(1.34)); float l = dot(c, vec3(.2126,.7152,.0722)); c = l + (c-l)*1.30;
       c = OUT*c; c = pow(max(c, 0.), vec3(2.2)); return clamp(R2S*c, 0., 1.);
     }`;
   T3.ShaderChunk.tonemapping_pars_fragment = T3.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', GRADE + '\nvec3 CustomToneMapping( vec3 color ) { return fshGrade(color*toneMappingExposure); }');
@@ -62,7 +62,7 @@
       this.camera = new T3.PerspectiveCamera(30, 1, 0.12, 160); this.camera.layers.enable(F.LAYER.MAIN);
       this.shade = new T3.PerspectiveCamera(1, 1, 0.1, 0.2); this.shade.position.y = -400; this.shade.layers.set(0); this.shade.layers.enable(F.LAYER.LIGHT); this.shade.updateMatrixWorld(); this.tiny = new T3.WebGLRenderTarget(4, 4);
       this.lens = 0; this.wide = false; this.reflect = q.ssr && FX ? new F.Reflect(q.ssr) : null; this.ice = new F.Ice(r, this.scene, q, this.reflect); this.arena = new F.Arena(r, this.scene, q); this.people = new F.People(this.scene, q); this.people.r = r; this.spray = new F.Spray(this.scene, q);
-      if (this.reflect) for (const [m, far, fat] of this.arena.shiny) this.reflect.shine(m, far, fat);
+      if (this.reflect) for (const s of this.arena.shiny) this.reflect.shine(...s);
       this.puck = this.makePuck(); this.exposure = tune.exposure;
       // a material that wants more or less of the building than the rest carries the building's picture itself
       this.scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m.isMeshStandardMaterial && m.envMapIntensity !== 1) { m.envMap = L.env; m.envMapIntensity *= this.scene.environmentIntensity; } }); this.fade = 0; this.focus = 0; this.blurOn = false; this.size(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight);
@@ -87,9 +87,9 @@
       c.addPass(new FX.RenderPass(this.scene, this.camera));
       if (q.ao) { const a = (this.ao = new FX.N8AOPostPass(this.scene, this.camera, W, H)), g = a.configuration; g.aoRadius = 0.55; g.distanceFalloff = 0.6; g.intensity = 2.6; g.color = new T3.Color('#0a1018'); g.halfRes = q.ao < 2; g.gammaCorrection = false; a.setQualityMode(q.ao < 2 ? 'Performance' : 'Medium'); c.addPass(a); }
       if (this.reflect) c.addPass(this.reflect.pass(this.camera)); if (q.air) { c.addPass((this.air = new F.Air(this.camera, ...q.air))); this.scene.fog.density = 0.0022; }
-      if (q.dof) { this.dof = new FX.DepthOfFieldEffect(this.camera, { focusDistance: 5, focusRange: 6, bokehScale: 2.4, resolutionScale: 0.5 }); this.dofPass = new FX.EffectPass(this.camera, this.dof); this.dofPass.enabled = false; c.addPass(this.dofPass); }
+      if (q.dof) { this.dof = new FX.DepthOfFieldEffect(this.camera, { focusDistance: 5, focusRange: 6, bokehScale: 3.4, resolutionScale: 0.5 }); this.dofPass = new FX.EffectPass(this.camera, this.dof); this.dofPass.enabled = false; c.addPass(this.dofPass); }
       c.addPass((this.streaks = new F.Streaks()));
-      this.finish = new Finish(); const list = []; if (q.bloom) list.push((this.bloom = new FX.BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.55, luminanceSmoothing: 0.6, intensity: 0.42, radius: 0.66 })));
+      this.finish = new Finish(); const list = []; if (q.bloom) list.push((this.bloom = new FX.BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.55, luminanceSmoothing: 0.6, intensity: 0.42, radius: 0.66, blendFunction: FX.BlendFunction.ADD }))), this.bloom.setAttributes(FX.EffectAttribute.DEPTH); // the library sorts by attribute: glow belongs before the grade, not after
       c.addPass(new FX.EffectPass(this.camera, ...list, this.finish)); if (!q.msaa) c.addPass(new FX.EffectPass(this.camera, new FX.SMAAEffect({ preset: FX.SMAAPreset.MEDIUM })));
       c.setSize(this.w, this.h, false);
     }
@@ -97,29 +97,30 @@
     stage(match) { this.match = match; this.people.cast(match); this.arena.dress(match); this.ice.paint(F.TEAMS[match.club[0]], match.arena || 'ARENA'); this.ice.marks.fresh(this.cheap ? 0.2 : 1); this.arena.nets.forEach(n => n.reset()); this.spray.clear(); this.r.toneMappingExposure = this.exposure; }
     /** One picture between frames a and b of the film. o: {hide key, bench: true to seat the resting players, focus: metres or 0} */
     draw(a, b, t, dt, o = {}) {
-      const { r, scene, camera, people, arena, ice } = this; this.last = b; this.exposure = tune.exposure;
+      const { r, scene, camera, people, arena, ice } = this; this.last = b; this.exposure = tune.exposure * (this.dim === undefined ? 1 : this.dim); { const far = o.city ? 4400 : 160; if (camera.far !== far) { camera.far = far; camera.near = o.city ? 1.5 : 0.12; camera.updateProjectionMatrix(); } if (this.ao) this.ao.enabled = !o.city; }
       camera.updateMatrixWorld(); r.info.reset();
       // the puck
       const p = [0, 1, 2, 3, 4, 5, 6, 7].map(i => (a.cut === b.cut ? a.puck[i] + (i === 3 ? M.wrap(b.puck[3] - a.puck[3]) : b.puck[i] - a.puck[i]) * t : b.puck[i])); this.pk = p;
-      this.puck.visible = b.puck[5] < 0.5 && !o.men; const e = new T3.Euler(p[4] * Math.cos(p[3] * 3), p[3], p[4] * Math.sin(p[3] * 3)); this.puck.matrix.makeRotationFromEuler(e); this.puck.matrix.setPosition(p[0], p[1] + K.PUCK_H, p[2]);
+      if (o.puck) { p[0] = o.puck[0]; p[1] = o.puck[1]; p[2] = o.puck[2]; } this.puck.visible = !!o.puck || b.puck[5] < 0.5 && !o.men; const e = new T3.Euler(p[4] * Math.cos(p[3] * 3), p[3], p[4] * Math.sin(p[3] * 3)); this.puck.matrix.makeRotationFromEuler(e); this.puck.matrix.setPosition(p[0], p[1] + K.PUCK_H, p[2]);
       const far = M.sat((camera.position.distanceTo(new T3.Vector3(p[0], 0, p[2])) - 9) / 14) * M.sat((60 - camera.fov) / 20 + 0.3); this.halo.visible = this.puck.visible && far > 0.02 && o.halo !== false; this.halo.position.x = p[0]; this.halo.position.z = p[2]; this.halo.scale.setScalar(0.16 + 0.10 * far + p[1] * 0.12); this.halo.material.uniforms.k.value = 0.55 * far / (1 + p[1] * 1.5);
       // everybody on the ice, then those who rest on the bench
       people.begin(camera, this.H, dt); const seen = new Set(), men = (this.shown = []);
       if (o.men) for (const q of o.men) { men.push(q); people.draw(q, false); } else
       for (let i = 0; i < b.n; i++) { const q = F.between(a, b, i, t); q.speed = b.who[i] ? Math.hypot(b.who[i].vx || 0, b.who[i].vz || 0) : 0; q.kindBack = b.who[i] && b.who[i].back > 0.5; seen.add(q.key); men.push(q); if (o.face) o.face(q); people.draw(q, o.hide === q.key); }
+      if (o.extra) for (const q of o.extra) { if (seen.has(q.key)) continue; men.push(q); people.draw(q, false); }
       if (o.bench !== false && !o.men && this.match) this.seat(seen, p);
       people.end(); arena.eye = camera.position; arena.update(this.match, p, b.nets, dt); ice.u.uTime.value = arena.t; const g = arena.lamp, w = g[0] > 0 ? 0 : 1; ice.u.uGoal.value.set((w ? -1 : 1) * (K.L - 1), 0, Math.max(g[0], g[1]) > 0 ? 0.35 * (0.55 + 0.45 * Math.sin(arena.t * 22)) : 0, 0);
       ice.marks.flush();
       // shadows and the mirror picture see the light models of the people
-      if (this.q.shadow) r.shadowMap.needsUpdate = true;
+      if (this.q.shadow && !o.city) r.shadowMap.needsUpdate = true;
       const tone = r.toneMapping; r.toneMapping = T3.NoToneMapping;
-      if (this.reflect) this.reflect.on(false); if (ice.on) { ice.mirror.aim(camera); r.setRenderTarget(ice.mirror.rt); r.clear(); r.render(scene, ice.mirror.cam); } else if (this.q.shadow) { r.setRenderTarget(this.tiny); r.render(scene, this.shade); } r.setRenderTarget(null);
+      if (this.reflect) this.reflect.on(false); if (o.city) { /* the city needs neither */ } else if (ice.on) { ice.mirror.aim(camera); r.setRenderTarget(ice.mirror.rt); r.clear(); r.render(scene, ice.mirror.cam); } else if (this.q.shadow) { r.setRenderTarget(this.tiny); r.render(scene, this.shade); } r.setRenderTarget(null);
       if (this.fx) {
         const f = this.finish.uniforms; f.get('uExp').value = this.exposure; f.get('uFade').value = this.fade; f.get('uSeed').value = (arena.t * 60) % 997; const on = this.dof && o.focus > 0; if (this.dofPass) this.dofPass.enabled = !!on;
-        if (on) { const m = this.dof.cocMaterial; m.focusDistance = o.focus; m.focusRange = Math.max(2.2, o.focus * 1.15); F.oval(this.dof, this.lens); }
+        if (on) { const m = this.dof.cocMaterial; m.focusDistance = o.focus; m.focusRange = Math.max(1.7, o.focus * 0.72); if (this.dof.bokehScale !== undefined) this.dof.bokehScale = o.blur || (o.focus < 9 ? 6.5 : 3.4); F.oval(this.dof, this.lens); }
         this.streaks.on = this.lens > 0.01; f.get('uLens').value = this.lens; f.get('tStreak').value = this.streaks.texture; f.get('uBars').value = this.wide ? Math.min(0.501, this.w / this.h / 2.39 / 2) : 0.501;
-        if (this.air) { const x = this.air.rt, g2 = this.air.walk.uniforms; f.get('uAir').value = tune.haze; f.get('tAir').value = x.texture; f.get('uAirN').value.set(x.width, x.height); g2.uTime.value = arena.t; g2.uMist.value = 1; g2.uGoal.value.copy(ice.u.uGoal.value); g2.uShow.value.copy(arena.cu.uShow.value); this.air.enabled = tune.haze > 0; }
-        if (this.reflect) this.reflect.on(tune.reflections > 0);
+        if (this.air) { const x = this.air.rt, g2 = this.air.walk.uniforms; f.get('uAir').value = tune.haze; f.get('tAir').value = x.texture; f.get('uAirN').value.set(x.width, x.height); g2.uTime.value = arena.t; g2.uMist.value = 1; g2.uGoal.value.copy(ice.u.uGoal.value); g2.uShow.value.copy(arena.cu.uShow.value); this.air.enabled = tune.haze > 0 && !o.city; if (o.city) f.get('uAir').value = 0; }
+        if (this.reflect) this.reflect.on(tune.reflections > 0 && !o.city);
         this.fx.render(dt);
       } else { r.toneMapping = tone; r.toneMappingExposure = this.exposure * (1 - this.fade); r.render(scene, camera); }
       r.toneMapping = tone; this.calls = r.info.render.calls; this.tris = r.info.render.triangles;

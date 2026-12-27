@@ -71,7 +71,7 @@
   }
 
   const SHAPES = `
-    varying vec3 vW; uniform sampler2D tMarks, tArt, tMirror, tGrain; uniform mat4 uMirror; uniform vec3 uAmb, uFlash; uniform float uGloss, uTime, uCuts; uniform vec4 uGoal; uniform vec4 uArt[7], uCell[7];
+    varying vec3 vW; uniform sampler2D tMarks, tArt, tMirror, tGrain; uniform mat4 uMirror; uniform vec3 uAmb, uFlash; uniform float uGloss, uTime, uCuts, uPlain; uniform vec4 uGoal; uniform vec4 uArt[7], uCell[7];
     float w1(float d, float px){ return 1.-smoothstep(-px, px, d); }             // inside a shape, one pixel soft
     float bar(float x, float a, float px){ return w1(abs(x)-a, px); }
     /** Paint at p (metres): colour, and how much of it. */
@@ -104,7 +104,7 @@
       for (let i = 0; i < 260; i++) { const r2 = rand.range(8, 90), px = rand.range(0, 1024), py = rand.range(0, 1024), gr = x.createRadialGradient(px, py, 0, px, py, r2), v = Math.floor(rand.range(4, 22)); gr.addColorStop(0, `rgb(0,${v},0)`); gr.addColorStop(1, 'rgb(0,0,0)'); x.fillStyle = gr; for (const ox of [-1024, 0, 1024]) for (const oy of [-1024, 0, 1024]) { x.setTransform(1, 0, 0, 1, ox, oy); x.fillRect(px - r2, py - r2, r2 * 2, r2 * 2); } }
       for (let i = 0; i < 520; i++) { const px = rand.range(0, 1024), py = rand.range(0, 1024), a = rand.range(0, 6.28), len = rand.range(60, 460), b = rand.range(-0.8, 0.8); x.strokeStyle = `rgba(${Math.floor(rand.range(40, 190))},0,0,1)`; x.lineWidth = rand.range(0.6, 1.6); for (const ox of [-1024, 0, 1024]) for (const oy of [-1024, 0, 1024]) { x.setTransform(1, 0, 0, 1, ox, oy); x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * len / 2 - Math.sin(a) * len * b * 0.3, py + Math.sin(a) * len / 2 + Math.cos(a) * len * b * 0.3, px + Math.cos(a) * len, py + Math.sin(a) * len); x.stroke(); } }
       const grain = L.tex(c, { repeat: true });
-      this.u = { tMarks: { value: this.marks.rt.texture }, tMirror: { value: this.mirror.rt.texture }, tGrain: { value: grain }, tArt: { value: null }, uMirror: { value: this.mirror.mat }, uAmb: { value: new T3.Color(0.67, 0.69, 0.71) }, uFlash: { value: new T3.Color(0, 0, 0) }, uGloss: { value: this.on ? 1 : 0 }, uTime: { value: 0 }, uCuts: { value: 1 }, uGoal: { value: new T3.Vector4() }, uArt: { value: Array.from({ length: 7 }, () => new T3.Vector4(99, 0, 1, 1)) }, uCell: { value: Array.from({ length: 7 }, () => new T3.Vector4()) } };
+      this.u = { tMarks: { value: this.marks.rt.texture }, tMirror: { value: this.mirror.rt.texture }, tGrain: { value: grain }, tArt: { value: null }, uMirror: { value: this.mirror.mat }, uAmb: { value: new T3.Color(0.67, 0.69, 0.71) }, uFlash: { value: new T3.Color(0, 0, 0) }, uGloss: { value: this.on ? 1 : 0 }, uTime: { value: 0 }, uCuts: { value: 1 }, uPlain: { value: 0 }, uGoal: { value: new T3.Vector4() }, uArt: { value: Array.from({ length: 7 }, () => new T3.Vector4(99, 0, 1, 1)) }, uCell: { value: Array.from({ length: 7 }, () => new T3.Vector4()) } };
       const m = (this.mat = new T3.MeshLambertMaterial({ color: '#fff' }));
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, this.u); if (reflect) Object.assign(sh.uniforms, reflect.u);
@@ -115,12 +115,13 @@
           vec2 tw = vec2(textureSize(tMarks, 0)); vec2 mu = vec2((vW.x+${EX.toFixed(1)})/${(EX * 2).toFixed(1)}, (${EZ.toFixed(1)}-vW.z)/${(EZ * 2).toFixed(1)}); vec2 mk = texture2D(tMarks, mu, -.6).rg; mk *= 1. + vec2(1.5, .4)*smoothstep(.008, .026, px); /* thin lines would drown in the distance */ vec2 gr = texture2D(tGrain, vW.xz/2.7).rg, g2 = texture2D(tGrain, vW.zx/9.1+.37).rg;
           float near = smoothstep(.030, .004, px), cut = clamp(mk.r*1.35*uCuts + gr.r*.30*near + g2.r*.16*smoothstep(.09,.02,px), 0., 1.), snow = clamp(mk.g + gr.g*.6*near, 0., 1.);
           vec2 rim = vec2(1./tw.x, -1./tw.y)*.7; float relief = (mk.r - texture2D(tMarks, mu + rim).r)*smoothstep(.012, .003, px)*uCuts; // up close a groove has a bright and a dark side
-          vec3 base = mix(vec3(.655,.735,.790), vec3(.620,.705,.765), g2.g*4.);
+          vec3 base = mix(vec3(.775,.835,.875), vec3(.735,.800,.845), g2.g*4.);
           vec4 ink = lines(deep, px*1.15);
           for (int i = 0; i < 7; i++) { vec4 a = uArt[i]; vec2 q = (deep-a.xy)/a.zw; if (abs(q.x) < .5 && abs(q.y) < .5) { vec4 t = textureGrad(tArt, uCell[i].xy + (vec2(q.x,-q.y)+.5)*uCell[i].zw, dFdx(vW.xz)*vec2(1.,-1.)/a.zw*uCell[i].zw, dFdy(vW.xz)*vec2(1.,-1.)/a.zw*uCell[i].zw); if (ink.a < .99) ink = vec4(mix(t.rgb/max(t.a,.001), ink.rgb, ink.a), max(ink.a, t.a*.92)); } }
           vec2 worn = textureLod(tMarks, mu, 5.).rg; float keep = ink.a*smoothstep(.22, .62, max(worn.r*1.35*uCuts, worn.g)); cut *= 1.-.58*keep; snow *= 1.-.52*keep; // paint lies under the ice: however chewed up the top gets, it shows
           base = mix(base, ink.rgb*vec3(.93,.97,1.), ink.a*.93);
           base = mix(base, vec3(.955,.975,.990), cut*.80); base *= 1.-clamp(relief, 0., 1.)*.55; base = mix(base, vec3(.965,.980,.992), snow*.90);
+          if (uPlain > 0.) { float g = dot(mix(vec3(.60), vec3(.93), clamp(cut*.62 + snow*.8, 0., 1.)), vec3(.3333))*(1. - clamp(relief, 0., 1.)*.55)*(.92 + .5*g2.g); base = mix(base, vec3(g*.62)*vec3(.98, 1., 1.02), uPlain); } // the photo studio: bare grey ice
           diffuseColor.rgb = base;`).replace('#include <lights_fragment_maps>', '/* its own ambient light below */').replace('#include <envmap_fragment>', `
           { float edge = min(13.0-abs(vW.z), 30.5-abs(vW.x)); vec3 amb = uAmb*(.90+.10*smoothstep(-1.,5.,edge));
             outgoingLight += diffuseColor.rgb*(amb + uFlash);

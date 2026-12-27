@@ -10,7 +10,7 @@
   const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
   const S = new F.Settings(), snd = new F.Sound(), box = $('stage'), input = new F.Input(box), hud = new F.Hud($('hud')), menu = new F.Menu($('menu'), act);
   const RINKS = ['HARBOUR ICE HALL', 'FOUNDRY GARDEN', 'NORTHLIGHT ARENA', 'ASHGROVE COLISEUM', 'LANTERN PLACE', 'DUSKMERE DOME'];
-  let view = null, cams = null, guides = null, W = null, film = null, scene = 'title', kind = 'setup', t = 0, back = [], replay = null, wipe = null, lineup = null, was = { cut: -1, news: 0, phase: '' }, over = 0, talk = null, big = null, seedAt = params.has('seed') ? +params.get('seed') || 1 : (window.CONFIG.seed || 1) + S.v.games * 17;
+  let view = null, cams = null, guides = null, W = null, film = null, scene = 'title', kind = 'setup', t = 0, back = [], replay = null, wipe = null, lineup = null, opening = null, was = { cut: -1, news: 0, phase: '' }, over = 0, talk = null, big = null, seedAt = params.has('seed') ? +params.get('seed') || 1 : (window.CONFIG.seed || 1) + S.v.games * 17;
   let ready = false, slow = 0, frames = 0, spent = 0, wantLevel = null;
   const V = S.v; if (params.has('camera')) V.camera = params.get('camera'); // a look at one camera, for checking
 
@@ -28,7 +28,12 @@
     scene = name; input.play = name === 'play'; box.dataset.scene = name; hud.show(name === 'play' || name === 'rest'); $('labels').innerHTML = '';
     if (name === 'title') menu.open('title', F.SCREENS.title(S)); else if (name === 'play') menu.close(); if (cams) cams.cut = true;
   }
-  function start(k) { begin(k); show('play'); if (k !== 'watch' && snd.ac) snd.organ(seedAt % 4); }
+  /** The evening starts outside: the city, the walk-out, the warm-up. Any key goes on to the face-off. */
+  function open_(k) {
+    begin(k); if (!view || !ready || !F.Opening || k === 'shootout') return start(k, true); opening = new F.Opening({ view, W, cams, snd, seed: seedAt }); show('opening'); menu.close(); view.fade = 1; events.push({ type: 'opening' });
+  }
+  function dropPuck() { if (opening) { opening.close(); opening = null; view.last = null; view.fade = 1; } show('play'); if (kind !== 'watch' && snd.ac) snd.organ(seedAt % 4); events.push({ type: 'faceoff' }); }
+  function start(k, begun) { if (!begun) begin(k); show('play'); if (k !== 'watch' && snd.ac) snd.organ(seedAt % 4); }
   function open(name, o = {}) { back.push([menu.name, scene]); menu.open(name, F.SCREENS[name === 'setup' ? 'setup' : name](S, Object.assign({ hud, W, kind, level: view ? view.level : '' }, o))); box.dataset.scene = name; }
   function redraw() { const n = menu.name; if (F.SCREENS[n]) menu.open(n, F.SCREENS[n](S, { hud, W, kind, level: view ? view.level : '' }), true); }
   function leave() { // one screen back
@@ -44,14 +49,14 @@
   /** Every button of every screen ends here. */
   function act(a, d, el) {
     const [verb, what] = [a.split(':')[0], a.slice(a.indexOf(':') + 1)]; if (scene === 'studio' && F.studio.act(a, d, el)) return;
-    if (verb === 'pick') { if (what === 'goalie') { V.goalie = 1 - V.goalie; S.save(); } else S.pick(what, d || 1); volumes(); if (what === 'quality') level(V.quality); if (what === 'camera' && cams && scene === 'pause') cams.mode = V.camera; if ((what === 'home' || what === 'away') && scene === 'title') begin('watch', true); redraw(); } else if (verb === 'go') { if (what === 'studio') { back = []; scene = 'studio'; box.dataset.scene = 'studio'; hud.show(false); F.studio.open({ view, menu, settings: S, snd }); } else if (what === 'how' || what === 'settings') open(what); else { kind = what; open('setup'); } } else if (a === 'back') leave(); else if (verb === 'start') { back = []; start(what); } else if (a === 'resume') resume(); else if (a === 'again') { snd.mute(quiet); back = []; start(W.key); } else if (a === 'quit') { snd.mute(quiet); back = []; begin('watch', true); show('title'); } else if (a === 'next') { W.wait = false; W.next(); show('play'); } else if (a === 'full') { try { const q = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (q && q.catch) q.catch(() => {}); } catch (e) { /* the page may not */ } }
+    if (verb === 'pick') { if (what === 'goalie') { V.goalie = 1 - V.goalie; S.save(); } else S.pick(what, d || 1); volumes(); if (what === 'quality') level(V.quality); if (what === 'camera' && cams && scene === 'pause') cams.mode = V.camera; if ((what === 'home' || what === 'away') && scene === 'title') begin('watch', true); redraw(); } else if (verb === 'go') { if (what === 'studio') { back = []; scene = 'studio'; box.dataset.scene = 'studio'; hud.show(false); F.studio.open({ view, menu, settings: S, snd }); } else if (what === 'how' || what === 'settings') open(what); else { kind = what; open('setup'); } } else if (a === 'back') leave(); else if (verb === 'start') { back = []; if (V.opening && (!MANUAL || params.has('opening'))) open_(what); else start(what); } else if (a === 'resume') resume(); else if (a === 'again') { snd.mute(quiet); back = []; start(W.key); } else if (a === 'quit') { snd.mute(quiet); back = []; begin('watch', true); show('title'); } else if (a === 'next') { W.wait = false; W.next(); show('play'); } else if (a === 'full') { try { const q = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (q && q.catch) q.catch(() => {}); } catch (e) { /* the page may not */ } }
   }
 
   // ---- one step -----------------------------------------------------------------------------------------
   function step(dt) {
     t += dt; const hit = input.hit; if (hit.has('KeyM') && scene !== 'studio') mute();
     const pad = input.padHit; if (pad.size && scene !== 'play') { const P = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape', 9: scene === 'pause' ? 'Escape' : 'Enter' }; for (const b of pad) if (P[b]) hit.add(P[b]); }
-    if (scene === 'play') play(dt, hit, pad); else if (scene === 'figures') { /* they stand still */ } else {
+    if (scene === 'opening') { opening.step(dt); if (opening.done || opening.t > 0.6 && ((hit.size && !(hit.size === 1 && hit.has('KeyM'))) || pad.size)) dropPuck(); } else if (scene === 'play') play(dt, hit, pad); else if (scene === 'figures') { /* they stand still */ } else {
       if (hit.has('Escape') || (scene === 'pause' && hit.has('KeyP') && menu.name === 'pause')) { if (scene === 'pause' && menu.name === 'pause') resume(); else if (menu.name !== 'title') leave(); } else if ((scene === 'over' || scene === 'rest') && hit.has('KeyR')) { act('again'); } else for (const c of hit) if (menu.key(c)) break;
       if (scene === 'title') { W.wait = false; tick(dt); if (W.phase === 'final' && W.phaseT > 6) begin('watch', true); if (W.phase === 'break') W.next(); } else if (scene === 'over' || scene === 'rest') { W.wait = true; tick(dt); } else if (scene === 'studio') F.studio.step(dt);
     }
@@ -115,7 +120,7 @@
   const spots = () => Array.from({ length: Bf.n }, (_, i) => ({ key: Bf.key[i], x: Bf.data[i * F.A.N], z: Bf.data[i * F.A.N + 1] }));
   function draw(alpha, dt) {
     if (!view || !ready) return; const o = { halo: true, focus: 0, face: q => snd.lips(q) }; figs = new Map(); view.fade = Math.max(0, view.fade - dt * 3.2);
-    view.lens = 0; view.wide = false; if (scene === 'studio') { F.studio.draw(dt); return; }
+    view.lens = 0; view.wide = false; if (scene === 'studio') { F.studio.draw(dt); return; } if (scene === 'opening') { opening.draw(dt); if (V.lens === 'off') view.wide = false; return; }
     if (scene === 'figures') { figures(dt); return; }
     if (replay) { const s = replay.shots[Math.min(replay.k, replay.shots.length - 1)], n = Math.max(1, s.at), i = Math.floor(n); A = film.ago(i + 1); Bf = film.ago(i); Q = 1 - (n - i); if (Q >= 1) Q = 1; } else { A = film.last; Bf = film.now; Q = alpha; }
     const pk = Bf.puck, same = A.cut === Bf.cut, puck = [0, 1, 2].map(i => same ? M.lerp(A.puck[i], pk[i], Q) : pk[i]); puck.push(W.puck.vx, W.puck.vz); const u = W.users.find(q => q.p && !q.auto);
@@ -151,7 +156,7 @@
     const n = clock.now(), dt = Math.min(0.25, Math.max(0, n - last)); last = n; if (!ready) return; // nobody plays behind the loading screen
     acc += dt; input.poll(); snd.work(); let k = 0;
     while (acc >= STEP && k++ < 16) { step(STEP); acc -= STEP; } if (k >= 16) acc = 0; window.ALPHA = acc / STEP;
-    if (wantLevel && ready && (scene !== 'play' || W.phase === 'setup' || W.phase === 'dead') && wantLevel !== view.level) build(wantLevel); else if (wantLevel && ready && wantLevel === view.level) wantLevel = null;
+    if (wantLevel && ready && scene !== 'opening' && (scene !== 'play' || W.phase === 'setup' || W.phase === 'dead') && wantLevel !== view.level) build(wantLevel); else if (wantLevel && ready && wantLevel === view.level) wantLevel = null;
     if (draws) { draw(window.ALPHA, dt || STEP); if (ready) pace(dt * 1000); }
   }
   let broke = 0; function frame() { lastFrame = performance.now(); try { advance(true); broke = 0; } catch (e) { console.error(e); if (++broke > 30) return; } requestAnimationFrame(frame); }
@@ -159,7 +164,7 @@
   window.game = {
     get scene() { return scene; },
     get state() { const k = W.puck, u = W.users[0], p = u && u.p, r = v => Math.round(v * 1000) / 1000; return { t: r(t), scene, period: W.rules.period, clock: r(W.rules.clock), phase: W.phase, score: W.rules.score.slice(), puck: { x: r(k.x), y: r(k.y), z: r(k.z) }, me: p ? { num: p.info ? p.info.num : 0, x: r(p.x), z: r(p.z), h: r(p.h), look: r(p.head.yaw), legs: r(p.legs === undefined ? 1 : p.legs), has: k.owner === p } : null, shots: W.stats.map(s => s.shots), hits: W.stats.map(s => s.hits), menu: menu.name }; },
-    get events() { return events; }, get match() { return W; }, get view() { return view; }, get cams() { return cams; }, get ready() { return ready; }, get input() { return input; }, get sound() { return snd; }, get replay() { return replay; },
+    get events() { return events; }, get match() { return W; }, get view() { return view; }, get cams() { return cams; }, get ready() { return ready; }, get input() { return input; }, get sound() { return snd; }, get replay() { return replay; }, get opening() { return opening; },
     press(code) { input.hit.add(code); snd.start(); }, hold(code, on = true) { on ? (input.down.add(code), input.hit.add(code)) : input.down.delete(code); },
     step(n = 1, d = true, alpha = 1) { for (let i = 0; i < n; i++) step(STEP); snd.work(); if (d) draw(alpha, STEP); }, start, show, act,
   };

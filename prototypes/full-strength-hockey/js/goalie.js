@@ -18,7 +18,8 @@
   const MOVES = (F.SAVES = {
     // on his feet
     stance: mk({ hips: [0, 0.74, -0.16], hipsRot: [0, 34, 0], chestRot: [0, 44, 0], ankL: [0.37, 0.165, 0.02], ankR: [-0.37, 0.165, 0.02], footL: [16, 0, 1], footR: [-16, 0, 1], kneeL: [-0.28, 0, 1], kneeR: [0.28, 0, 1], handL: [0.47, 0.70, 0.30], handR: [-0.43, 0.66, 0.30], heel: [-0.10, 0, 0.50], padL: [0.12, 0, 1], padR: [-0.12, 0, 1] }),
-    tall: mk({ hips: [0, 0.86, -0.11], hipsRot: [0, 22, 0], chestRot: [0, 30, 0], ankL: [0.30, 0.165, 0], ankR: [-0.30, 0.165, 0], footL: [14, 0, 1], footR: [-14, 0, 1], kneeL: [-0.1, 0, 1], kneeR: [0.1, 0, 1], handL: [0.45, 0.80, 0.28], handR: [-0.42, 0.72, 0.30], heel: [-0.10, 0, 0.52], padL: [0.12, 0, 1], padR: [-0.12, 0, 1] }),
+    tall: mk({ hips: [0, 0.965, -0.05], hipsRot: [0, 8, 0], chestRot: [0, 13, 0], ankL: [0.215, 0.165, 0], ankR: [-0.215, 0.165, 0], footL: [10, 0, 1], footR: [-10, 0, 1], kneeL: [0, 0, 1], kneeR: [0, 0, 1], handL: [0.40, 0.84, 0.17], handR: [-0.36, 0.88, 0.22], heel: [0.02, 0, 0.50], padL: [0.12, 0, 1], padR: [-0.12, 0, 1] }),
+    portrait: mk({ hips: [0, 0.965, -0.05], hipsRot: [0, 5, 0], chestRot: [0, 7, 0], ankL: [0.215, 0.165, 0], ankR: [-0.215, 0.165, 0], footL: [10, 0, 1], footR: [-10, 0, 1], kneeL: [0, 0, 1], kneeR: [0, 0, 1], handL: [0.42, 0.86, 0.14], handR: [-0.45, 1.06, 0.27], heel: [0.05, 0.54, 0.44], padL: [0.12, 0, 1], padR: [-0.12, 0, 1] }), // for a picture: the stick across his body
     relaxed: mk({ hips: [0, 0.94, -0.04], hipsRot: [0, 6, 0], chestRot: [0, 12, 0], ankL: [0.22, 0.165, 0], ankR: [-0.22, 0.165, 0], handL: [0.36, 0.78, 0.22], handR: [-0.38, 0.82, 0.24], heel: [-0.30, 0, 0.46], fingL: [0.2, -0.8, 0.4], backL: [0.9, 0.2, 0.2] }),
     // the blocking and reaction saves
     butterfly: mk(BL, { hips: [0, 0.47, -0.02], hipsRot: [0, 12, 0], chestRot: [0, 20, 0], handL: [0.47, 0.52, 0.30], handR: [-0.45, 0.50, 0.32], heel: [-0.10, 0, 0.46] }),
@@ -475,7 +476,7 @@
     const c = (g.cols = []), q = right ? -1 : 1, o = b.o, f = b.f, p = g.prev.o, at = (i, off) => [V.add(o[i], R.apply(f[i], off)), V.add(p[i], R.apply(g.prev.f[i], off))];
     const box = (part, i, ctr, half) => { const [a, a0] = at(i, ctr); c.push({ box: true, part, o: a, o0: a0, f: f[i], h: half }); };
     const cap = (part, i, j, r) => c.push({ part, a: o[i], b: o[j], a0: p[i], b0: p[j], r });
-    box('pad', B.shinL, [0, 0.135, 0.095], [0.142, 0.395, 0.052]); box('pad', B.shinR, [0, 0.135, 0.095], [0.142, 0.395, 0.052]);
+    box('pad', B.shinL, [0, 0.153, 0.095], [0.142, 0.379, 0.052]); box('pad', B.shinR, [0, 0.153, 0.095], [0.142, 0.379, 0.052]);
     box('glove', hg, [0.018 * q, 0.112, -0.03], [0.145, 0.178, 0.065]); box('blocker', hb, [0, 0.015, 0.064], [0.104, 0.195, 0.022]);
     box('body', B.chest, [0, 0.09, 0.02], [0.245, 0.20, 0.17]); box('body', B.spine, [0, 0.03, 0.02], [0.215, 0.17, 0.16]);
     cap('arm', B.armL, B.foreL, 0.092); cap('arm', B.armR, B.foreR, 0.092); cap('arm', B.foreL, B.handL, 0.070); cap('arm', B.foreR, B.handR, 0.070);

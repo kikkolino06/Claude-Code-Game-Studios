@@ -111,3 +111,7 @@ kbd { font: 700 .95em/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; d
 .studio .foot { position: static; margin: 0; padding: .8rem 1.5rem 1rem; background: #0a1119; } .studio .foot span { flex: 1; } .studio .foot button { font-size: 1.2rem; padding: .4rem 1rem .5rem; } .studio .foot button:disabled { opacity: .35; }
 .turn { position: absolute; left: 1.6rem; bottom: 1rem; margin: 0; font-size: 1.12rem; color: var(--ice); pointer-events: none !important; }
 [data-scene="studio"] { cursor: grab; }
+#caption { position: absolute; left: 6%; bottom: 17%; pointer-events: none; opacity: 0; display: flex; flex-direction: column; } #caption b { background: #f4f6f8; color: #0b131c; font-size: 2.5rem; line-height: 1; font-weight: 700; padding: .35rem 1rem .45rem; align-self: flex-start; } #caption span { background: rgba(10,17,25,.9); color: #e8edf2; font-size: 1.25rem; padding: .3rem 1rem .4rem; align-self: flex-start; }
+#caption.on { animation: tell 4.2s both; } @keyframes tell { 0% { opacity: 0; transform: translateX(-1.4rem); } 9%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+#skip { position: absolute; right: 2rem; bottom: 1.3rem; color: #c9d2da; font-size: 1.05rem; pointer-events: none; display: none; } [data-scene="opening"] #skip { display: block; } [data-scene="opening"] #hud { display: none; }
+@media (prefers-reduced-motion: reduce) { #caption.on { animation-name: tellcalm; } @keyframes tellcalm { 0%, 100% { opacity: 0; } 9%, 86% { opacity: 1; } } }

@@ -63,14 +63,15 @@
       }`;
     }
     /** Give a standard material these reflections where its own would come from the building's picture. */
-    shine(mat, reach = 7, fat = 0.35) {
-      const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', id = mat.type + reach + fat;
+    shine(mat, reach = 7, fat = 0.35, gain = 1) {
+      const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', id = mat.type + reach + fat + gain;
       mat.onBeforeCompile = (s, r) => {
         was && was.call(mat, s, r); Object.assign(s.uniforms, this.u);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + this.glsl).replace('#include <lights_fragment_maps>', T3.ShaderChunk.lights_fragment_maps + `
           #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
           { vec3 at = cameraPosition + (vec4(-vViewPosition, 0.)*viewMatrix).xyz, nW = inverseTransformDirection(geometryNormal, viewMatrix), inW = normalize(at - cameraPosition); vec4 seen = seenBy(at + nW*.012, reflect(inW, nW), ${reach.toFixed(2)}, ${fat.toFixed(2)}, material.roughness*5.);
-            float sure = seen.a*(1. - smoothstep(.45, .75, material.roughness))*(1. - smoothstep(8., 17., length(vViewPosition))); // from far away one sees no faces in the glass radiance = mix(radiance, seen.rgb, sure);
+            float sure = seen.a*(1. - smoothstep(.45, .75, material.roughness))*(1. - smoothstep(8., 17., length(vViewPosition))); // from far away one sees no faces in the glass
+            radiance = mix(radiance, seen.rgb*${gain.toFixed(2)}, sure);
             #ifdef USE_CLEARCOAT
               clearcoatRadiance = mix(clearcoatRadiance, seen.rgb, sure);
             #endif

@@ -60,10 +60,13 @@
   // a layer sits at a (degrees round the mask, 0 is the front, + his left) and e (degrees up), size is its half width
   const layer = (kind, o) => Object.assign({ kind, a: 62, e: 8, size: 26, turn: 0, wide: 1, alpha: 1, both: true, flip: false }, o);
   F.newLayer = layer;
+  /** What a goalie wears unless told otherwise: the acrobats like open eyes and a blade on the pads. */
+  F.bornWires = info => (info && info.style === 'acro' ? 'cat' : 'bars'); F.bornPads = info => (info && info.style === 'acro' ? 'blade' : 'bands');
+  F.WIRES = { bars: 'Straight bars', cat: 'Cat eye' };
   /** The mask a goalie comes with: his club's colours, crest and number, one design for each of the two. */
   F.bornMask = (T, i, info) => {
     const k = T.home, dark = L.lum(k.base) < 0.4, pat = { PVB: [6, 11], KFF: [5, 9], BBL: [12, 3], ASH: [4, 14], STA: [13, 2], DSK: [7, 10] }[T.key || T.id] || [3, 4];
-    return { pattern: pat[i], scale: 1, colors: [k.base, k.trim, k.line], finish: i ? 'flake' : 'gloss', cage: i ? '#20242a' : '#d5dbe0', layers: [
+    return { pattern: pat[i], scale: 1, colors: [k.base, k.trim, k.line], finish: i ? 'flake' : 'gloss', cage: i ? '#20242a' : '#d5dbe0', wires: F.bornWires(info), layers: [
       layer('crest', { club: T.key || T.id, a: 66, e: 6, size: 30 }),
       layer('text', { text: String(info.num), font: 'block', color: k.line, edge: dark ? k.trim : k.base, a: 0, e: -52, size: 15, both: false }),
       layer('text', { text: info.last.toUpperCase(), font: 'broad', color: k.line, edge: k.base, a: 180, e: 17, size: 25, both: false, bend: 0.16 }),
@@ -95,7 +98,7 @@
   };
 
   // ---- the paint shop ----------------------------------------------------------------------------------------------------
-  F.MASK_C = [0, 1.562, 0.178]; F.MASK_R = [0.112, 0.160, 0.142];                       // the egg the mask is close to, in the model's space
+  F.MASK_C = [0, 1.546, 0.180]; F.MASK_R = [0.112, 0.184, 0.146];                       // the egg the mask is close to, in the model's space
   const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const DIR = `varying vec2 vUv; const float PI = 3.14159265; const vec3 R = vec3(${F.MASK_R.map(v => v.toFixed(3)).join()})/.142;
     vec3 dirOf(vec2 u){ float a = (u.x-.5)*2.*PI, e = (u.y-.5)*PI; return vec3(sin(a)*cos(e), sin(e), cos(a)*cos(e)); }`;

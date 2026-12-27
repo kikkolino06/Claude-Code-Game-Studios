@@ -72,6 +72,7 @@
     T.all = [...T.F.flat(), ...T.D.flat(), ...T.G];
     // ten faces shared out so that nobody skates beside his double
     T.all.forEach((p, i) => { p.face = (i * 3 + ti * 4 + (i > 9 ? 1 : 0)) % 10; p.team = ti; ppl.push(p); });
+    T.F[0][1].letter = 'C'; T.F[1][0].letter = T.D[0][0].letter = 'A'; // a captain and two alternates
     T.full = T.city + ' ' + T.name;
     T.byNum = Object.fromEntries(T.all.map(p => [p.num, p]));
     const avg = (l, k) => l.reduce((s, p) => s + k(p), 0) / l.length;

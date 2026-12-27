@@ -36,6 +36,8 @@ best features from each of those, very realistic, usable on a computer or a lapt
 
 **Intent:** (none)
 
+> "Dont forget to mention that there should be cutscenes where players go on the ice, having few warmup shots, showing goalie warmups, also an outside video of the stadium surrounded by the city"
+
 ## Look and references
 - Look: television-broadcast realism in 3D: bright reflective ice with skate marks, real rink markings, boards and glass, a full lit arena, players modelled in Blender with real faces, helmets, visors and gear. Ice white and cool, crowd dark and warm, two saturated team colours, red and blue lines as accents. Signature detail: every head on the ice, the bench and in the crowd follows the puck. Every figure modelled or drawn, no emoji, no plain circles.
 - References: the NHL 15 to NHL 27 console games (weight of the skating, loose pucks, goalies who read the shot, broadcast presentation), as the bar for realism, never as a source of names, logos, art or screens.
@@ -71,6 +73,9 @@ On the default level the other team forechecks and scores on real chances from t
 - [x] A lit arena with reflective ice, blade marks you can see being cut and that stay until the ice is cleaned at the break, crowd, scoreboard and goal lamps
 - [x] Voices that move faces: players shout for the puck and celebrate, and the sound drives their jaws, lips and brows
 - [x] Broadcast cameras, goal replays, scoreboard, stats, three stars, arena sound
+- [ ] Opening cutscene before a match: the arena from outside with the city around it, both clubs skating out through the gate, warm-up shots, the goalies warming up; any key skips it
+- [ ] Players and goalies built, dressed and lit like the two game pictures the person sent, without their logos, brands or real faces
+- [ ] Goalie mask, pads, blocker and catching glove modelled after the pictures the person sent, with two pad designs and two cages, no maker's marks
 - [x] One player against the computer, two players head to head on one computer, or watch; quality levels for laptops
 
 ## Your systems

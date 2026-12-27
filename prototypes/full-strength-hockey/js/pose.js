@@ -79,6 +79,14 @@
 
   /** Bones of a spec: {o: origins, f: frames}, in the space of root {p: place, f: frame}.
    *  look: {yaw, pitch} of the head in the spec's own space. */
+  /** A forearm turns with its hand, about its own length: it takes the larger half of the turn, the wrist the rest. */
+  const REST_TURN = 0.782; // how the modelled hands already lie to their forearms
+  function pronate(f, h, q) {
+    const y = R.y(f), z = R.z(f), x = V.cross(y, z), hy = R.y(h), c = V.dot(hy, y); if (c < -0.94) return f;
+    const k = V.cross(hy, y), hz = R.z(h), d = V.dot(k, hz) / (1 + c), kz = V.cross(k, hz), n = V.add(V.add(V.mul(hz, c), kz), V.mul(k, d)); // the hand swung straight on to the forearm
+    const a = 0.56 * M.wrap(Math.atan2(V.dot(n, x), V.dot(n, z)) + q * REST_TURN) * M.sat((c + 0.94) / 0.5);
+    return R.frame(y, V.add(V.mul(z, Math.cos(a)), V.mul(x, Math.sin(a))));
+  }
   F.solve = function (s, root, look, goalie) {
     const o = new Array(19), f = new Array(19);
     const hf = R.mul(R.ry(s[S.HY]), R.mul(R.rx(s[S.HP]), R.rz(s[S.HR])));
@@ -105,7 +113,7 @@
       const cr = Math.abs(dt) > 0.999 ? R.z(cf) : V.mad(fa, ua, -dt);
       o[ia] = sh; f[ia] = R.frame(ua, cr);
       o[ifo] = a.mid; f[ifo] = R.frame(fa, Math.abs(dt) > 0.999 ? R.z(cf) : V.mad(V.mul(ua, -1), fa, dt));
-      o[ih] = a.end; f[ih] = R.frame(g3(s, iy), g3(s, iz));
+      o[ih] = a.end; f[ih] = R.frame(g3(s, iy), g3(s, iz)); f[ifo] = pronate(f[ifo], f[ih], q);
     }
     for (const [q, it, is, ift, ia, iff, ik, ip] of LEGS) {
       const hp = V.add(o[0], R.apply(hf, [q * LEN.hip_x, -0.03, 0])), an = g3(s, ia), pole = g3(s, ik);

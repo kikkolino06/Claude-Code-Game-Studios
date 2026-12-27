@@ -104,7 +104,7 @@ tex = {"gear": {}, "faces": {}, "crowd": {}}
 for k in ("skater", "goalie", "official"):
     g = tex["gear"]
     g[f"{k}_jersey_n"] = img(f"{W}/{k}_jersey_n.png", "JPEG", mode="RGB", quality=90, subsampling=0)
-    g[f"{k}_gear_n"] = img(f"{W}/{k}_gear_n.png", "JPEG", mode="RGB", quality=88, subsampling=0)
+    g[f"{k}_gear_n"] = img(f"{W}/{k}_gear_n.png", "JPEG", mode="RGB", quality=94 if k == "goalie" else 88, subsampling=0)
     g[f"{k}_jersey_ao"] = img(f"{W}/{k}_jersey_ao.png", "JPEG", mode="L", quality=86)
     g[f"{k}_gear_ao"] = img(f"{W}/{k}_gear_ao.png", "JPEG", mode="L", quality=86)
     g[f"{k}_gear_zone"] = img(f"{W}/{k}_gear_zone.png", "PNG", optimize=True)

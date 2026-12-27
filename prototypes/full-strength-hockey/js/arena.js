@@ -102,7 +102,7 @@
     uniform sampler2D tBody, tMask, tHead; varying vec2 vU; varying vec3 vTint, vLight; varying float vHead;
     void main(){
       vec4 c; if (vHead < .5) { c = texture2D(tBody, vU); float m = texture2D(tMask, vU).r; float l = dot(c.rgb, vec3(.33)); c.rgb = mix(c.rgb, vTint*(l*1.9), m); } else c = texture2D(tHead, vU);
-      if (c.a < .5) discard; c.rgb = mix(vec3(dot(c.rgb, vec3(.33))), c.rgb, .78)*.72; gl_FragColor = vec4(c.rgb*vLight, 1.); // the house lights are down
+      if (c.a < .5) discard; c.rgb = mix(vec3(dot(c.rgb, vec3(.33))), c.rgb, .80)*.30; gl_FragColor = vec4(c.rgb*vLight, 1.); // the house lights are down
     }`;
 
   F.Arena = class {
@@ -115,7 +115,7 @@
       // boards
       const plastic = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, envMapIntensity: 0.85 });
       plastic.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; float hh(vec2 p){ return fract(sin(dot(p, vec2(41.3,289.1)))*45758.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x), mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x), f.y); }').replace('#include <color_fragment>', '#include <color_fragment>\n{ float s = vP.x+vP.z*1.31, k = smoothstep(.62,.95, ns(vec2(s*2.3, vP.y*9.)))*.28*smoothstep(1.05,.1,vP.y) + smoothstep(.80,.97, ns(vec2(s*14., vP.y*40.)))*.30*smoothstep(.9,.2,vP.y); diffuseColor.rgb *= 1.-k; }'); };
-      this.cap = '#17375e'; this.boardMat = plastic; this.boards = add(this.boardGeo(), plastic);
+      if (q.post) F.Surface.lay(plastic, 'plastic', { size: q.tex, deep: 0.6, rough: 0.55 }); this.cap = '#17375e'; this.boardMat = plastic; this.boards = add(this.boardGeo(), plastic);
       this.lines = add(posters([], 0), new T3.MeshBasicMaterial()); this.lines.visible = false;
       const ads = adSheet(), spots = []; let n = 0;
       for (const near of [1, 0]) for (const x of [-16.6, -11.1, -4.05, 4.05, 11.1, 16.6]) spots.push([atX(x, near), 4.9, 0.27, 0.95, adCell((n++ * 5 + (near ? 0 : 2)) % ADS.length)]);
@@ -129,7 +129,7 @@
       const gp = [], gn = [], gi = [], seams = [], tops = [];
       for (const [a, b] of stops) { if (bench((a + b) / 2)) continue; const [x0, z0, nx, nz] = along(a, 0.05), [x1, z1] = along(b, 0.05), top = K.glass((x0 + x1) / 2), k = gp.length / 3; gp.push(x0, K.BOARD, z0, x1, K.BOARD, z1, x0, top, z0, x1, top, z1); for (let i = 0; i < 4; i++) gn.push(-nx, 0, -nz); gi.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); if (Math.round(a * 10) % 1 === 0) seams.push([x0, z0, Math.max(top, 0), Math.atan2(nx, nz)]); tops.push([x0, z0, x1, z1, top]); }
       const gg = new T3.BufferGeometry(); gg.setAttribute('position', new T3.Float32BufferAttribute(gp, 3)); gg.setAttribute('normal', new T3.Float32BufferAttribute(gn, 3)); gg.setIndex(gi);
-      this.glass = add(gg, new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.07, transparent: true, opacity: 0.05, side: T3.DoubleSide, envMapIntensity: q.post ? 0.32 : 0.06, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), true); this.glass.renderOrder = 6;
+      this.glass = add(gg, new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.07, transparent: true, opacity: 0.05, side: T3.DoubleSide, envMapIntensity: q.post ? 0.09 : 0.06, depthWrite: false, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), true); this.glass.renderOrder = 6;
       const box = new T3.BoxGeometry(1, 1, 1), edge = new T3.MeshStandardMaterial({ color: '#b9cbd2', roughness: 0.25, transparent: true, opacity: 0.42, depthWrite: false }), many = (geo, mat, list, main) => { const m = new T3.InstancedMesh(geo, mat, list.length), o = new T3.Object3D(); list.forEach((f, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); f(o); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.matrixAutoUpdate = false; if (main) m.layers.set(MAIN); scene.add(m); return m; };
       this.many = many;
       const e1 = many(box, edge, seams.map(([x, z, top, a]) => o => { o.position.set(x, (K.BOARD + top) / 2, z); o.rotation.y = a; o.scale.set(0.011, top - K.BOARD, 0.014); }), true); e1.renderOrder = 7;
@@ -138,7 +138,7 @@
       const gc = L.canvas(256, 256), gx = gc.getContext('2d'); gx.fillStyle = '#000'; gx.fillRect(0, 0, 256, 256); gx.strokeStyle = '#fff'; gx.lineWidth = 3.4; for (let i = -8; i <= 16; i++) { gx.beginPath(); gx.moveTo(i * 32, 0); gx.lineTo(i * 32 + 256, 256); gx.moveTo(i * 32, 256); gx.lineTo(i * 32 + 256, 0); gx.stroke(); }
       const cord = L.tex(gc, { repeat: true }); this.nets = [-1, 1].map(s => new Net(s, scene, cord)); this.nets = [this.nets[1], this.nets[0]]; // the match keeps the +x net first
       if (q.crowd > 0.3) { const p = [], u = [], ix = []; for (let e = 0; e < 2; e++) { const s0 = e ? laps[2] - 5 : c0 - 5, len = ARC * 2 + SZ + 10; for (let i = 0; i <= 40; i++) { const [x, z] = along(s0 + len * i / 40, 0.06), [x2, z2] = along(s0 + len * i / 40, 1.2), k = p.length / 3; p.push(x, K.glass(x), z, x2, 11, z2); u.push(i * len / 40 / 0.5, 0, i * len / 40 / 0.5, 15); if (i) ix.push(k - 2, k, k - 1, k, k + 1, k - 1); } } const g2 = new T3.BufferGeometry(); g2.setAttribute('position', new T3.Float32BufferAttribute(p, 3)); g2.setAttribute('uv', new T3.Float32BufferAttribute(u, 2)); g2.setIndex(ix); const m = add(g2, new T3.MeshBasicMaterial({ color: '#05070a', alphaMap: cord, transparent: true, opacity: 0.55, side: T3.DoubleSide, depthWrite: false }), true); m.renderOrder = 8; this.high = m; }
-      this.shiny.push([plastic, 6, 0.35], [this.glass.material, 9, 0.35]);
+      this.shiny.push([plastic, 6, 0.35], [this.glass.material, 9, 0.35, 0.30]);
       this.stands(q); this.furniture(); this.roof(); this.screens();
     }
     boardGeo() { return band([[0.012, 0, '#e8b81c'], [-0.012, 0.0, '#e8b81c'], [-0.012, 0.20, '#d8a814'], [0, 0.205, '#eef1f3'], [0, 1.03, this.cap], [-0.018, 1.035, this.cap], [-0.018, 1.068, this.cap], [0.10, 1.07, '#30353b'], [0.10, 0, '#30353b']]); }
@@ -147,27 +147,28 @@
     stands(q) {
       const tread = '#16191e', riser = '#12151a', prof = [], rows = []; let d = 0.10, y = 0; prof.push([d, 0, '#1b1e23']);
       d = 1.35; prof.push([d, 0, riser]);
-      for (let r = 0; r < 20; r++) { y = 0.32 + r * 0.40; prof.push([d, y, tread]); rows.push({ d: d + 0.34, y, r }); d += 0.84; prof.push([d, y, riser]); }
+      for (let r = 0; r < 20; r++) { y = 0.32 + r * 0.40; prof.push([d, y, tread]); rows.push({ d: d + 0.34, y, r, rise: r ? 0.40 : 0.32 }); d += 0.84; prof.push([d, y, riser]); }
       prof.push([d, y + 2.9, '#0c0e12'], [d + 3.2, y + 2.9, '#0c0e12']); this.ribbonAt = { d: d - 0.05, y: y + 1.9 }; const suite = { d, y };
-      d += 3.2; y += 2.9; for (let r = 0; r < 14; r++) { y += 0.52; prof.push([d, y, tread]); rows.push({ d: d + 0.34, y, r: r + 20 }); d += 0.86; prof.push([d, y, riser]); }
+      d += 3.2; y += 2.9; for (let r = 0; r < 14; r++) { y += 0.52; prof.push([d, y, tread]); rows.push({ d: d + 0.34, y, r: r + 20, rise: 0.52 }); d += 0.86; prof.push([d, y, riser]); }
       prof.push([d, 30, '#08090c'], [0, 30, '#08090c']);
-      const mat = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: T3.DoubleSide, envMapIntensity: 0.32 }); this.standMat = mat;
+      const mat = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: T3.DoubleSide, envMapIntensity: 0.32 }); this.standMat = mat; if (q.post) F.Surface.lay(mat, 'concrete', { size: q.tex, deep: 0.9, rough: 0.6 });
       const steps = []; for (let s = 0, i = 0; i < 8; i++) { const n = i % 2 ? 12 : 1; for (let k = 0; k < n; k++) steps.push(s + LAPS[i] * k / n); s += LAPS[i]; } steps.push(AROUND);
       const geo = band(prof, steps), shell = this.add(geo, mat);
       // people, row by row, with aisles
-      const rnd = F.stream(3131), low = [], high = [];
-      for (const { d, y, r } of rows) {
+      const rnd = F.stream(3131), low = [], high = [], empty = [], aisles = [];
+      for (const { d, y, r, rise } of rows) {
         const ring = AROUND + 2 * Math.PI * d, laps = LAPS.map((l, i) => (i % 2 ? (K.R + d) * Math.PI / 2 : l)); let i = 0, base = 0, off = 0.3;
         for (let u = 0.2; u < ring; u += 0.56) {
           while (i < 7 && u - off0(laps, i) > laps[i]) i++;
           const local = u - off0(laps, i); if (local > laps[i]) break; const s = LAPS.slice(0, i).reduce((a, b) => a + b, 0) + local * (LAPS[i] / laps[i]), [x, z, nx, nz] = along(s, d), a = Math.atan2(-nx, -nz);
-          if (Math.floor(u / 0.56) % 17 < 2 && r < 34) continue;
-          if (r < 3 && ((z < 0 && Math.abs(x) < 11.5) || (z > 0 && Math.abs(x) < 6.5))) continue;
-          if (rnd() > (r < 20 ? 0.95 : 0.86) || (r >= 20 && rnd() > q.crowd)) continue;
+          const cut = r < 3 && ((z < 0 && Math.abs(x) < 11.5) || (z > 0 && Math.abs(x) < 6.5)), way = ((Math.round(s / 0.56) % 17) + 17) % 17; if (way < 2) { if (way === 0 && !cut && !aisles.some(a => a[5] === r && Math.abs(a[0] - Math.round(s / 0.56) * 0.56 - 0.28) < 0.5)) aisles.push([Math.round(s / 0.56) * 0.56 + 0.28, d - 0.34, y, rise, 0.84, r]); continue; }
+          if (cut) continue;
+          if (rnd() > (r < 20 ? 0.95 : 0.86) || (r >= 20 && rnd() > q.crowd)) { if (r < 20) empty.push([x, y, z, a, false]); continue; }
           (r < 20 ? low : high).push([x + rnd.range(-0.04, 0.04), y, z, a]);
         }
       }
       function off0(l, i) { let s = 0; for (let k = 0; k < i; k++) s += l[k]; return s; }
+      if (q.post) F.furnish(this, { seats: low.map(p => [...p, true]).concat(empty), aisles, along }, q);
       const quad = new T3.BufferGeometry(); quad.setAttribute('position', new T3.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0, -0.5, 0, 1, 0.5, 0, 1, -0.5, 1, 1, 0.5, 1, 1], 3)); quad.setIndex([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7]);
       const joints = []; for (const p of F.DATA.models.crowd) for (const [x, y] of p) joints.push(new T3.Vector4(x, y, 0, 0));
       this.cu = { uPuck: { value: new T3.Vector3() }, uHouse: { value: new T3.Color(0.27, 0.285, 0.33) }, uShow: { value: new T3.Color(0, 0, 0) }, uMood: { value: new T3.Vector4() }, uTime: { value: 0 }, uJoint: { value: joints }, tBody: { value: L.map('crowd_body', { color: true }) }, tMask: { value: L.map('crowd_mask') }, tHead: { value: L.map('crowd_head', { color: true }) } };
@@ -182,13 +183,14 @@
     dress(match) {
       const h = F.TEAMS[match.club[0]].home, a = F.TEAMS[match.club[1]].away, r = F.stream(77), pal = [h.base, h.base, h.base, L.mix(h.trim, h.base, 0.35), L.mix(h.line, '#8d949c', 0.45), a.trim, '#1b1d21', '#2c3036', '#555960', '#6b6357', '#22304a', '#4a2323', '#a9aaa6'].map(c => new T3.Color(c));
       for (const m of this.fans) { const s = m.geometry.attributes.shirt; for (let i = 0; i < s.count; i++) { const q = r(), c = pal[q < 0.46 ? Math.floor(r() * 5) : q < 0.51 ? 5 : 6 + Math.floor(r() * 7)], k = r.range(0.7, 1.1); s.setXYZ(i, c.r * k, c.g * k, c.b * k); } s.needsUpdate = true; }
-      this.cap = L.lum(h.base) < 0.06 ? L.mix(h.base, h.trim, 0.55) : h.base; this.boards.geometry.dispose(); this.boards.geometry = this.boardGeo(); this.home = h; this.away = a; this.match = match; this.lampCol = new T3.Color(h.trim); this.drawBanners(match);
+      this.cap = L.lum(h.base) < 0.06 ? L.mix(h.base, h.trim, 0.55) : h.base; this.boards.geometry.dispose(); this.boards.geometry = this.boardGeo(); this.home = h; this.away = a; this.match = match; this.lampCol = new T3.Color(h.trim); if (this.chairs) for (const c of this.chairs) if (c) c.material.color.set(L.mix(L.lum(h.base) > 0.35 ? h.trim : h.base, '#0a0c10', 0.45)); this.drawBanners(match);
     }
 
     // ---- benches, penalty boxes, the scorer ---------------------------------------------------------------------------------
     furniture() {
       const dark = new T3.MeshStandardMaterial({ color: '#1c2026', roughness: 0.8, envMapIntensity: 0.6 }), wood = new T3.MeshStandardMaterial({ color: '#7d8790', roughness: 0.6 }), white = new T3.MeshStandardMaterial({ color: '#aeb6bd', roughness: 0.5 }), box = (x, y, z, w, h, d, m) => { const q = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.updateMatrix(); q.matrixAutoUpdate = false; this.scene.add(q); return q; };
-      const pane = new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.08, transparent: true, opacity: 0.06, envMapIntensity: this.q.post ? 0.45 : 0.06, depthWrite: false, side: T3.DoubleSide, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), clear = (...a) => { const p = box(...a, pane); p.layers.set(MAIN); p.renderOrder = 6; };
+      const pane = new T3.MeshStandardMaterial({ color: '#04090b', roughness: 0.08, transparent: true, opacity: 0.06, envMapIntensity: this.q.post ? 0.12 : 0.06, depthWrite: false, side: T3.DoubleSide, blending: T3.CustomBlending, blendSrc: T3.OneFactor, blendDst: T3.OneMinusSrcAlphaFactor }), clear = (...a) => { const p = box(...a, pane); p.layers.set(MAIN); p.renderOrder = 6; };
+      if (this.q.post) { const Q = F.Surface, size = this.q.tex > 1024 ? 1024 : 512; Q.lay(dark, 'rubber', { size }); Q.lay(wood, 'plastic', { size, deep: 0.7 }); Q.lay(white, 'plastic', { size, deep: 0.8 }); }
       for (const s of [-1, 1]) {
         box(s * 5.4, 0.12, -14.35, 8.6, 0.24, 2.6, dark); box(s * 5.4, 0.62, -14.02, 7.9, 0.06, 0.36, wood); box(s * 5.4, 0.42, -14.02, 7.6, 0.36, 0.08, dark); box(s * 5.4, 0.36, -15.05, 8.6, 0.24, 1.0, dark); box(s * 5.4, 0.85, -15.72, 8.7, 1.5, 0.10, white); box(s * 9.75, 0.53, -14.35, 0.06, 1.06, 2.6, white); box(s * 1.05, 0.53, -14.35, 0.06, 1.06, 2.6, white); clear(s * 9.75, 1.5, -14.35, 0.02, 0.86, 2.6); clear(s * 1.05, 1.5, -14.35, 0.02, 0.86, 2.6); clear(s * 5.4, 2.0, -15.72, 8.7, 0.8, 0.02);
         box(s * 3.3, 0.12, 13.95, 2.9, 0.24, 1.8, dark); box(s * 3.3, 0.60, 14.35, 2.5, 0.06, 0.36, wood); box(s * 4.85, 0.53, 13.95, 0.06, 1.06, 1.8, white); box(s * 1.75, 0.53, 13.95, 0.06, 1.06, 1.8, white); clear(s * 4.85, 1.5, 13.95, 0.02, 0.86, 1.8); clear(s * 1.75, 1.5, 13.95, 0.02, 0.86, 1.8);
@@ -204,8 +206,9 @@
       const steel = new T3.MeshStandardMaterial({ color: '#23282f', roughness: 0.7, metalness: 0.4, envMapIntensity: 0.5 }), glow = new T3.MeshBasicMaterial({ color: new T3.Color(7.5, 7.9, 8.4) }), box = new T3.BoxGeometry(1, 1, 1), beams = [], lamps = [], cans = [];
       for (let i = -5; i <= 5; i++) beams.push(o => { o.position.set(i * 7.4, 23.6, 0); o.scale.set(0.35, 0.5, 78); }); for (const z of [-26, -8.5, 8.5, 26]) beams.push(o => { o.position.set(0, 23.0, z); o.scale.set(92, 0.35, 0.35); });
       for (const z of [-8.5, 8.5]) for (let j = 0; j < 9; j++) for (const k of [-1.5, -0.5, 0.5, 1.5]) { lamps.push(o => { o.position.set(-26 + j * 6.5 + k * 1.05, 21.2, z); o.scale.set(0.86, 0.04, 1.35); }); cans.push(o => { o.position.set(-26 + j * 6.5 + k * 1.05, 21.45, z); o.scale.set(0.98, 0.42, 1.5); }); }
-      this.many(box, steel, beams); this.lamps = this.many(box, glow, lamps); this.many(box, steel, cans); this.glow = glow;
-      this.banners = []; for (let i = 0; i < 6; i++) { const m = new T3.Mesh(new T3.PlaneGeometry(2.6, 4.2), new T3.MeshStandardMaterial({ roughness: 0.9, side: T3.DoubleSide, envMapIntensity: 0.7 })); m.position.set(-20 + i * 8, 17.6, i % 2 ? -21 : 21); m.rotation.y = i % 2 ? 0 : Math.PI; this.scene.add(m); m.layers.set(MAIN); this.banners.push(m); }
+      if (this.q.post) { F.Surface.lay(steel, 'steel', { deep: 0.4 }); beams.length = 0; } // trusses stand in their place (js/build.js)
+      if (beams.length) this.many(box, steel, beams); this.lamps = this.many(box, glow, lamps); this.many(box, steel, cans); this.glow = glow;
+      this.banners = []; for (let i = 0; i < 6; i++) { const m = new T3.Mesh(new T3.PlaneGeometry(2.6, 4.2), new T3.MeshStandardMaterial({ roughness: 0.9, side: T3.DoubleSide, envMapIntensity: 0.7 })); if (this.q.post) F.Surface.lay(m.material, 'weave', { deep: 0.6 }); m.position.set(-20 + i * 8, 17.6, i % 2 ? -21 : 21); m.rotation.y = i % 2 ? 0 : Math.PI; this.scene.add(m); m.layers.set(MAIN); this.banners.push(m); }
     }
     drawBanners(match) {
       const T = F.TEAMS[match.club[0]], lines = [['FOUNDED', '1951'], ['CUP', 'WINNERS'], ['DIVISION', 'TITLE'], ['CUP', 'FINAL'], ['DIVISION', 'TITLE'], ['THE BARN', 'IS LOUD']];

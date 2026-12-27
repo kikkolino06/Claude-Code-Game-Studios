@@ -8,6 +8,7 @@ and skin weights, and the baked images <kind>_{jersey,gear}_{n,ao,zone}.png.
 """
 import sys
 import time
+from multiprocessing.pool import ThreadPool
 import bpy
 import numpy as np
 from PIL import Image
@@ -15,37 +16,41 @@ from scipy import ndimage
 from scipy.spatial import cKDTree
 import bl
 import gear
+import goalie_gear
+import skater_gear
 from shapes import *
 
 KIND, OUTDIR = sys.argv[1], sys.argv[2]
 DRAFT = "draft" in sys.argv
-BULK, SLIM, WIDE = {"skater": (1, False, 1), "goalie": (1.17, False, 1.16), "official": (1, True, .9)}[KIND]
+WIDE = gear.BUILD[KIND][2]
 JSIZE, GSIZE = (512, 512) if DRAFT else (1024, 2048 if KIND != "official" else 1024)
+ZSIZE = GSIZE * (2 if KIND != "official" else 1)      # painted lines are finer than the rest of the surface
 t0 = time.time()
 log = lambda *a: print(KIND, round(time.time() - t0, 1), *a, flush=True)
 
 
 def parts_for(kind):
     c = 1.35 if DRAFT else 1.0
+    sg = skater_gear
     if kind == "skater":
-        p = [(gear.pants(cell=.007 * c), 1700)]
+        p = [(gear.pants(WIDE, cell=.007 * c), 1700)]
         for n in "LR":
-            a = gear.skate(n, cell=.0038 * c)
-            p += [(gear.sock(n, cell=.0055 * c), 620), (a[0], 1000), (a[1], 108), (a[2], 130), (gear.glove(n, cell=.0036 * c), 1500)]
-        return p + [(gear.helmet(cell=.003 * c), 2300), (gear.strap(), 240)]
+            a = sg.skate(n, cell=.0036 * c)
+            p += [(sg.sock(n, cell=.0055 * c), 760), (a[0], 1200), (a[1], 108), (a[2], 130), (sg.glove(n, cell=.0036 * c), 1900)]
+        return p + [(sg.helmet(cell=.003 * c), 2600), (gear.strap(), 240), (sg.ear_loops(), 480)]
     if kind == "goalie":
-        p = [(gear.pants(1.16, cell=.007 * c), 1300)]
+        p = [(gear.pants(WIDE, cell=.007 * c), 1300)]
         for n in "LR":
-            a = gear.skate(n, True, cell=.0038 * c)
-            p += [(gear.sock(n, cell=.0055 * c), 380), (a[0], 700), (a[1], 108), (a[2], 130), (gear.leg_pad(n, .0055 * c), 1700)]
-        b = gear.blocker("R", .0045 * c)
-        m = gear.mask(.0032 * c)
-        return p + [(b[0], 1100), (b[1], 600), (gear.catcher("L", .0045 * c), 1900), (m[0], 2300), (m[1], 1600)]
+            a = sg.skate(n, True, cell=.0036 * c)
+            p += [(sg.sock(n, cell=.0055 * c, fat=.86), 380), (a[0], 700), (a[1], 108), (a[2], 130), (goalie_gear.leg_pad(n, .0045 * c), 2000)]
+        b = goalie_gear.blocker("R", .0036 * c)
+        m = goalie_gear.mask(.0028 * c)
+        return p + [(b[0], 1300), (b[1], 800), (goalie_gear.catcher("L", .0038 * c), 2700), (m[0], 3400)] + [(q, 9999) for q in m[1:]]
     p = [(gear.trousers(cell=.007 * c), 1700)]
     for n in "LR":
-        a = gear.skate(n, cell=.0038 * c)
-        p += [(a[0], 800), (a[1], 108), (a[2], 130), (gear.hand(n, .0032 * c), 900)]
-    return p + [(gear.helmet(cell=.003 * c), 1800), (gear.strap(), 160)]
+        a = sg.skate(n, cell=.0036 * c)
+        p += [(a[0], 900), (a[1], 108), (a[2], 130), (gear.hand(n, .0032 * c), 900)]
+    return p + [(sg.helmet(cell=.003 * c), 2000), (gear.strap(), 160), (sg.ear_loops(), 480)]
 
 
 # ---------------------------------------------------------------- UVs
@@ -103,7 +108,9 @@ def jersey_uv(v, f, W):
 
 # Texel weight by piece: more for what the camera sees close up.
 WEIGHT = {"pants": 1.0, "sock": 1.0, "boot": 1.15, "glove": 1.2, "helmet": 1.35, "mask": 1.35, "pad": 1.0, "blocker": 1.0,
-          "catcher": 1.0, "trousers": .8, "hand": 1.1, "holder": .8, "steel": .6, "strap": .8, "cage": .5}
+          "catcher": 1.0, "trousers": .8, "hand": 1.1, "holder": .8, "steel": .6, "strap": .8, "cage": .5, "earloop": .6}
+if KIND == "goalie":                                    # his pads, gloves and mask are what people look at
+    WEIGHT.update(pants=.62, sock=.40, boot=.70, holder=.5, steel=.4, glove=.75, pad=1.30, blocker=1.30, catcher=1.20, mask=1.15, cage=.30, clips=1.2, strap=.5)
 
 
 def charts(v, f, thresh=.45):
@@ -155,7 +162,7 @@ def charts(v, f, thresh=.45):
     return lab, axes
 
 
-def smart_uv(v, f, part, weights, margin):
+def smart_uv(v, f, part, weights, margin, hidden=None):
     """Project each chart along its own direction, then pack all of them into the unit square."""
     isl, uv = [], np.zeros((len(f), 3, 2))
     for k in np.unique(part):
@@ -168,7 +175,7 @@ def smart_uv(v, f, part, weights, margin):
             R = frame(V(0, 1, 0) if abs(n[1]) < .9 else V(0, 0, 1), n)
             x = unit(np.cross(V(0, 1, 0) if abs(n[1]) < .9 else V(0, 0, 1), n))
             y = np.cross(n, x)
-            P = np.stack([v[f[t]] @ x, v[f[t]] @ y], -1) * weights[k]
+            P = np.stack([v[f[t]] @ x, v[f[t]] @ y], -1) * weights[k] * (.45 if hidden is not None and hidden[t].mean() > .6 else 1)
             q = P.reshape(-1, 2)
             # lay the chart along its long side
             best = min(np.linspace(0, np.pi / 2, 19), key=lambda a: np.prod(np.ptp(q @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]), axis=0)))
@@ -378,10 +385,11 @@ def main():
     jv, jf = J["v"], J["f"]
     hob = bl.obj("jh", jv, jf)
     sub = hob.modifiers.new("s", "SUBSURF")
-    sub.levels = sub.render_levels = 1
+    sub.levels = sub.render_levels = 1 if DRAFT else 2
     hv, hf = bl.arrays(hob)
     bpy.data.objects.remove(hob)
     hv = smooth(hv, hf, 1, .3)
+    hv = hv + vnormals(hv, hf) * (gear.drapery(hv) * (.55 if KIND == "official" else 1))[:, None]
     high = bl.obj("jhigh", hv, hf)
     hW = gear.jersey_weights(jv, jf)
     d, i = cKDTree(jv).query(hv, k=3)
@@ -412,30 +420,90 @@ def main():
     glow = bl.obj("glow", v, f)
     part = at["k"][f[:, 0]].astype(int)
     wt = [next((w for k, w in WEIGHT.items() if p["name"].startswith(k)), .8) for p in meta]
-    uv = smart_uv(v, f, part, wt, 6 / GSIZE)
+    pick = lambda c, n, k: meta[k]["zone"](c, n)
+    fc, fv = v[f].mean(1), vnormals(v, f)[f].mean(1)
+    lining = np.zeros(len(f), bool)                       # the backs of pads and the inside of the mask need few texels
+    for k, p in enumerate(meta):
+        if "fine" in p:
+            lining[part == k] = np.isin(pick(fc[part == k], fv[part == k], k), [gear.Z["foam"], gear.Z["liner"]])
+    uv = smart_uv(v, f, part, wt, 6 / GSIZE, lining)
     set_uv(glow, uv)
     log("gear low", len(v), len(f))
-    tri, bary = raster(uv, GSIZE)
-    mask = tri >= 0
-    T = tri[mask]
     fn = vnormals(v, f)
-    pos = (v[f[T]] * bary[mask][:, :, None]).sum(1)
-    nor = (fn[f[T]] * bary[mask][:, :, None]).sum(1)
-    zone = np.zeros(mask.sum(), np.uint8)
+
+    def texels(size):
+        """For every texel in use: its triangle, its place on the piece and which way it faces."""
+        tri, bary = raster(uv, size)
+        mask = tri >= 0
+        T, B = tri[mask], bary[mask][:, :, None]
+        return mask, T, (v[f[T]] * B).sum(1), (fn[f[T]] * B).sum(1)
+
+    def spread(fun, *arrays):
+        """Run fun over long arrays in pieces, on every core."""
+        n = max(1, len(arrays[0]) // 200000)
+        with ThreadPool(4) as pool:
+            return np.concatenate(pool.starmap(fun, zip(*(np.array_split(a, n) for a in arrays))))
+
+    mask, T, pos, nor = texels(GSIZE)
+    zmask, zT, zpos, znor = (mask, T, pos, nor) if ZSIZE == GSIZE else texels(ZSIZE)
+    zone = np.zeros(zmask.sum(), np.uint8)
     for k, p in enumerate(meta):
-        m = part[T] == k
+        m = part[zT] == k
         if m.any():
-            zone[m] = p["zone"](pos[m], nor[m])
-    zi = np.zeros((GSIZE, GSIZE), np.uint8)
-    zi[mask] = zone
-    zi = pad(zi, mask)
+            zone[m] = spread(p["zone"], zpos[m], znor[m])
+    zi = np.zeros((ZSIZE, ZSIZE), np.uint8)
+    zi[zmask] = zone
+    zi = pad(zi, zmask)
     Image.fromarray(zi[::-1]).save(f"{OUTDIR}/{KIND}_gear_zone.png", optimize=True)
     log("zones", {k: int((zone == i).sum()) for k, i in gear.Z.items() if (zone == i).any()})
     # normals part by part, so a glove never picks up the stick arm behind it
     N = np.zeros((GSIZE, GSIZE, 3), np.float32)
     N[:] = (.5, .5, 1)
     covered = np.zeros((GSIZE, GSIZE), bool)
+    crease = np.ones((GSIZE, GSIZE), np.float32)
+    P3, P2 = v[f], uv
+    e1, e2, d1, d2 = P3[:, 1] - P3[:, 0], P3[:, 2] - P3[:, 0], P2[:, 1] - P2[:, 0], P2[:, 2] - P2[:, 0]
+    det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]
+    det = np.where(np.abs(det) < 1e-12, 1e-12, det)[:, None]
+    TU, TV = (e1 * d2[:, 1:] - e2 * d1[:, 1:]) / det, (e2 * d1[:, :1] - e1 * d2[:, :1]) / det
     for k, p in enumerate(meta):
+        if "fine" in p:                                     # read straight from the solid: stitches stay sharp
+            m = np.zeros_like(mask)
+            m[mask] = part[T] == k
+            q = part[T] == k
+
+            def read(x, n, t, fine=p["fine"]):
+                e, lap = 6e-4, 0
+                n = n / np.linalg.norm(n, axis=1, keepdims=True)
+                for step in range(3):                       # walk from the flat triangle to the real surface, then look
+                    g = np.zeros_like(x)
+                    mid = fine(x) if step == 2 else 0
+                    s6 = 0
+                    for i in range(3):
+                        h = np.zeros(3)
+                        h[i] = e
+                        a, b = fine(x + h), fine(x - h)
+                        g[:, i] = a - b
+                        s6 = s6 + a + b
+                    if step < 2:
+                        x = x - n * np.clip(((s6 / 6) / np.maximum((g * n).sum(1) / (2 * e), .35)), -.003, .003)[:, None]
+                    else:
+                        lap = (s6 - 6 * mid) / (e * e)
+                g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+                tu, tv = TU[t], TV[t]
+                tu = tu - n * (tu * n).sum(1, keepdims=True)
+                tv = tv - n * (tv * n).sum(1, keepdims=True)
+                tu /= np.maximum(np.linalg.norm(tu, axis=1, keepdims=True), 1e-12)
+                tv /= np.maximum(np.linalg.norm(tv, axis=1, keepdims=True), 1e-12)
+                z = np.maximum((g * n).sum(1), .15)
+                r = np.stack([(g * tu).sum(1), (g * tv).sum(1), z], 1)
+                r /= np.linalg.norm(r, axis=1, keepdims=True)
+                return np.column_stack([r * .5 + .5, np.clip(1 + lap / 1100, .50, 1)])
+            r = spread(read, pos[q], nor[q], T[q])
+            N[m], crease[m] = r[:, :3], r[:, 3]
+            covered |= m
+            log("surface of", p["name"])
+            continue
         if len(p["f"]) <= P[k][1] * 1.15:
             m = np.zeros_like(mask)
             m[mask] = part[T] == k
@@ -459,12 +527,28 @@ def main():
     # shading in the folds and under the gear, everything together
     for h in gh + highs:
         h.hide_render = True
+    low.hide_render = True                                  # hands and pads move clear of the shirt, so it may not darken them
+    free = bake("AO", glow, [], GSIZE // 2, .0, 12 if DRAFT else 40)[:, :, 0]
+    low.hide_render = False
     ao = bake("AO", glow, [], GSIZE // 2, .0, 12 if DRAFT else 40)[:, :, 0]
     ja = bake("AO", low, [], JSIZE // 2, .0, 12 if DRAFT else 40)[:, :, 0]
+    loose = np.zeros_like(mask)
+    loose[mask] = np.isin(part[T], [k for k, p in enumerate(meta) if p["name"].startswith(("glove", "blocker", "catcher", "pad", "helmet", "mask", "sock"))])
+    ao = np.where(loose[::2, ::2], free, ao)
     ao = pad(ao, mask[::2, ::2] & mask[1::2, 1::2])
     jm = raster(uv_j, JSIZE)[0] >= 0
     ja = pad(ja, jm[::2, ::2] & jm[1::2, 1::2])
-    save(ndimage.gaussian_filter(ao, .8), "gear_ao")
+    tri, bary = raster(uv_j, JSIZE // 2)                                # folds shade themselves: dark in the valley, light on the crest
+    on = tri >= 0
+    lift = np.zeros(on.shape)
+    lift[on] = gear.drapery((lv[lf[tri[on]]] * bary[on][:, :, None]).sum(1))
+    k = JSIZE / 2048
+    mean = ndimage.gaussian_filter(lift, 11 * k) / np.maximum(ndimage.gaussian_filter(on.astype(float), 11 * k), 1e-3)
+    ja = np.clip(ja * pad(np.where(on, np.clip(1 + (lift - mean) / .0042 * .42, .50, 1.12), 1), on), 0, 1)
+    ao = ndimage.gaussian_filter(ao, .8)
+    if KIND != "official":
+        ao = ndimage.zoom(ao, 2, order=1) * pad(crease, mask)
+    save(ao, "gear_ao")
     save(ndimage.gaussian_filter(ja, .8), "jersey_ao")
     log("shading baked")
     hv, hf, ha = merge([(p["v"], p["f"], {"W": p["W"]}) for p in meta])
@@ -479,7 +563,7 @@ def main():
         set_uv(one, uv[sel])
         small = len(p["f"]) < 260
         r = [1, .55, .25] if small else [1, .36, .14]
-        if p["name"] == "cage":
+        if p["name"].startswith("cage"):
             r = [1, .55, .30]
         for q, g in enumerate(finish(lods(one, r), p["v"], p["f"], p["W"], False)):
             g["part"] = np.full(len(g["p"]), k)
