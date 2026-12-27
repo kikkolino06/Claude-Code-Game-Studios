@@ -11,6 +11,7 @@ loaded back into Blender and measured there (`tools/unreal/check.py`); the impor
 | `Characters/` | A skater, a goalie and an official on one skeleton (root, 19 bones, one bone for the stick) |
 | `Heads/` | Ten faces on the same skeleton, each with the 52 ARKit face shapes, eyes, teeth and tongue |
 | `Animations/` | 27 clips at 60 frames a second, 15 of them goalie saves, recorded from matches played by the game |
+| `Speech/` | The game's 39 shouts, each as a sound (`.wav`) and the face Audio2Face made for it (`.csv`, 52 ARKit curves, 30 a second) |
 | `Textures/` | All six clubs, home and away: jersey and equipment for a skater and a goalie, masks painted |
 
 ## Bring them in
@@ -27,7 +28,11 @@ To change a player's club, change its two materials, for example to `MI_BBL_Away
 
 ## Make them talk with Audio2Face
 
-You need a PC with an NVIDIA graphics card and NVIDIA's ACE plugin for Unreal.
+The game's own shouts are already done. Audio2Face-3D v2.3 listened to all 39 on this project's machine, and the sheets
+in `Speech/` hold what it answered, in the layout of a Live Link Face recording. Neither the sheets nor the steps below
+have been tried in Unreal yet.
+
+For new speech, inside Unreal, you need a PC with an NVIDIA graphics card and NVIDIA's ACE plugin for Unreal.
 
 1. Install the ACE plugin and an Audio2Face-3D model the way NVIDIA's guide says.
 2. In the player's Animation Blueprint, add the node **Apply ACE Face Animations** just before the output pose.

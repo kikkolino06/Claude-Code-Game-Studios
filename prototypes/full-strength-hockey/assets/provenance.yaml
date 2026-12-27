@@ -30,6 +30,20 @@
   licence: {id: CC0-1.0}
   date: 2026-12-27
   ships: true
+- path: assets/lips.js
+  origin: ai
+  tool: "NVIDIA Audio2Face-3D v2.3 (Mark), run on the processor with onnxruntime by tools/audio2face on the game's own synthesized shouts; the model is not kept here"
+  source: {product: "Audio2Face-3D-v2.3-Mark", vendor: NVIDIA, url: https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark}
+  licence: {id: "NVIDIA Open Model License"}
+  date: 2026-12-27
+  ships: true
+- path: unreal/Speech
+  origin: ai
+  tool: "the same run: each shout as sound (js/voice.js) with its 52 face curves (Audio2Face-3D)"
+  source: {product: "Audio2Face-3D-v2.3-Mark", vendor: NVIDIA, url: https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark}
+  licence: {id: "NVIDIA Open Model License"}
+  date: 2026-12-27
+  ships: true
 - path: assets/textures-gear.js
   origin: code
   tool: "baked in Blender (Cycles) by tools/blender/build_body.py"

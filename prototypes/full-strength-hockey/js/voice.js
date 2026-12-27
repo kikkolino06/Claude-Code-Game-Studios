@@ -3,8 +3,8 @@
 // Date: 2026-12-27
 'use strict';
 // Voices, and faces moved by them. A small voice synthesizer (a buzzing source through the
-// resonances of a throat and mouth) makes the shouts and the crowd, and F.faceFromSound listens
-// to any recording and works out what a mouth making it would do, sixty times a second.
+// resonances of a throat and mouth) makes the shouts and the crowd. NVIDIA's Audio2Face-3D listened
+// to every shout (tools/audio2face) and its answers move the faces.
 (function (F) {
   const { M } = F, RATE = (F.VOICE_RATE = 22050);
   // sounds of speech: resonances F1 F2 F3 in hertz, voice, breath, seconds
@@ -31,7 +31,15 @@
     }
     return out;
   };
-  /** What a face does while it makes a sound: {jaw, wide, brow} a sixtieth of a second apart, from the recording alone. */
+  /** One of the three voices saying a word: the recordings that Audio2Face heard. */
+  F.recording = (word, v) => F.speak(word, { pitch: [0.86, 1, 1.16][v], tract: [0.92, 1, 1.06][v], rand: F.stream(v * 7 + word.length) });
+  /** What NVIDIA's Audio2Face made of a recording (assets/lips.js): at(t) gives the five old shapes and the eleven new ones. */
+  F.lips = function (id) {
+    const D = F.DATA && F.DATA.lips, w = D && D.words[id]; if (!w) return null;
+    const N = D.had.length + D.names.length, s = atob(w.d), at = (i, c) => (i < 0 || i >= w.n ? 0 : s.charCodeAt(i * N + c) / 255);
+    return { length: w.n / D.rate, at: t => { const x = t * D.rate, i = Math.floor(x), k = x - i; return i < 0 || i >= w.n ? null : Array.from({ length: N }, (_, c) => at(i, c) * (1 - k) + at(i + 1, c) * k); } };
+  };
+  /** The game's own small listener, for a recording Audio2Face has not heard. What a face does while it makes a sound: {jaw, wide, brow} a sixtieth of a second apart, from the recording alone. */
   F.faceFromSound = function (x, rate = RATE) {
     const hop = Math.round(rate / 60), n = Math.max(1, Math.floor(x.length / hop)), jaw = [], wide = [], brow = []; let top = 1e-4; const A = [[210, 400], [580, 900], [800, 1250], [1800, 2700]]; // closed, open, back and front of the mouth
     const band = A.map(([a, b]) => { const f = Math.sqrt(a * b), R = Math.exp(-3.1416 * (b - a) / rate); return { c: 2 * R * Math.cos(6.28319 * f / rate), r: R * R, g: 1 - R * R, y1: 0, y2: 0, z1: 0, z2: 0, x1: 0, x2: 0, w1: 0, w2: 0, e: 0 }; });

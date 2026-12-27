@@ -96,7 +96,7 @@ On the default level the other team forechecks and scores on real chances from t
 - a play-by-play commentator with a recorded voice: grow it
 - online play: needs a server
 - an Unreal Engine version: Unreal 5.8 (the newest release) cannot be fetched or run on the machine that builds this; the players are exported for it (`unreal/`), and `/setup-engine unreal` starts that version on a computer that has it
-- NVIDIA Audio2Face itself: it needs an NVIDIA graphics card and model files this machine cannot reach; the exported heads carry the face shapes it drives
+- NVIDIA's Audio2Face plugin inside Unreal: it needs an NVIDIA graphics card. The Audio2Face network itself did run, on the processor, and moves every shouting face in the game
 - learning from TikTok videos: the site cannot be reached from here
 
 ## Build order

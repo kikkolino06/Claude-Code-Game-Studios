@@ -43,6 +43,9 @@
     { bpm: 104, l: [[-2, 1], [2, 0.5], [5, 0.5], [10, 1], [9, 0.5], [5, 0.5], [7, 1.5]] },
   ];
 
+  /** The small listener's answer, in the order Audio2Face's comes in. */
+  const heard = x => { const f = F.faceFromSound(x); return { length: f.length, at: t => { const m = f.at(t); return m && [m[0], m[1] * 0.7, m[1] * 0.35, 0, m[2] * 0.6]; } }; };
+
   F.Sound = class {
     constructor() { this.muted = false; this.buf = {}; this.words = {}; this.faces = {}; this.speaking = new Map(); this.jobs = []; this.near = { x: 0, z: 0 }; this.strideAt = new Map(); this.hum = 0; this.t = 0; this.live = 0; }
     /** The first press of a key or button lets a page make sound. */
@@ -63,7 +66,7 @@
     /** Work done a little at a time, so that starting the sound never stops the picture. */
     *plan() {
       const s = 44100; for (const k of ['stick', 'pass', 'boards', 'skate', 'whistle', 'wrist', 'pad', 'puck', 'slap', 'body', 'crash', 'post', 'glass', 'glove', 'net', 'ice', 'mask', 'fall', 'stop', 'clap', 'horn', 'buzzer', 'confetti']) { this.buf[k] = this.keep([MAKE[k](s)], s); yield; }
-      for (const w in F.WORDS) { for (let v = 0; v < 3; v++) { const x = F.speak(w, { pitch: [0.86, 1, 1.16][v], tract: [0.92, 1, 1.06][v], rand: F.stream(v * 7 + w.length) }), id = w + v; this.words[id] = this.keep([x], F.VOICE_RATE); this.faces[id] = F.faceFromSound(x); yield; } }
+      for (const w in F.WORDS) { for (let v = 0; v < 3; v++) { const x = F.recording(w, v), id = w + v; this.words[id] = this.keep([x], F.VOICE_RATE); this.faces[id] = F.lips(id) || heard(x); yield; } }
       const make = function* (me, name, ...a) { for (const q of choir(...a)) { if (q) me.buf[name] = me.keep(q, F.VOICE_RATE); yield; } };
       yield* make(this, 'hum', ['ahh', 'hey', 'go', 'wheel', 'here', 'yes'], 46, 7, 7, 0.62, true); this.loop(); yield* make(this, 'cheer', ['yeah', 'whoo', 'ahh', 'yeah', 'yes'], 64, 6.5, 1.1, 0.95, false); yield* make(this, 'ooh', ['ohh'], 44, 2.6, 0.28, 0.95, false); yield* make(this, 'aah', ['ahh', 'ohh'], 40, 2.2, 0.35, 0.9, false);
     }
@@ -78,9 +81,9 @@
       } catch (e) { return null; }
     }
     /** A player shouts; his face moves with the recording until it ends. */
-    shout(p, word, v = 0.5) { if (!p || (this.speaking.has(p.key) && this.t < this.speaking.get(p.key).end)) return; const id = word + ((p.info ? p.info.num : 1) % 3), f = this.faces[id] || (this.faces[id] = F.faceFromSound(F.speak(word, { pitch: [0.86, 1, 1.16][+id.slice(-1)], tract: [0.92, 1, 1.06][+id.slice(-1)] }))); this.speaking.set(p.key, { t: this.t, f, end: this.t + f.length }); this.play(id, v, p, 1, null, 0.4); }
+    shout(p, word, v = 0.5) { if (!p || (this.speaking.has(p.key) && this.t < this.speaking.get(p.key).end)) return; const id = word + ((p.info ? p.info.num : 1) % 3), f = this.faces[id] || (this.faces[id] = F.lips(id) || heard(F.recording(word, +id.slice(-1)))); this.speaking.set(p.key, { t: this.t, f, end: this.t + f.length }); this.play(id, v, p, 1, null, 0.4); }
     /** Lets the sound move a drawn figure's face. */
-    lips(q) { const s = this.speaking.get(q.key); if (!s) return; const m = s.f.at(this.t - s.t); if (!m) { this.speaking.delete(q.key); return; } q.face[2] = Math.max(q.face[2] * 0.3, m[0]); q.face[3] = Math.max(q.face[3], m[1] * 0.7); q.face[4] = Math.max(q.face[4] * 0.5, m[1] * 0.35); q.face[6] = Math.max(q.face[6], m[2] * 0.6); q.face[5] *= 1 - m[2] * 0.6; }
+    lips(q) { const s = this.speaking.get(q.key); if (!s) return; const m = s.f.at(this.t - s.t); if (!m) { this.speaking.delete(q.key); return; } const f = q.face; f[2] = Math.max(f[2] * 0.3, m[0]); f[3] = Math.max(f[3] * 0.5, m[1]); f[4] = Math.max(f[4] * 0.4, m[2]); f[5] = Math.max(f[5] * 0.5, m[3]); f[6] = Math.max(f[6], m[4]); q.lips = m.slice(5); }
     /** An organ tune over the loudspeakers. */
     organ(i) {
       const a = this.ac; if (!a || this.muted || this.tuneUntil > this.t || !a.createOscillator) return; const T = TUNES[i % TUNES.length], b = 60 / T.bpm; let t = a.currentTime + 0.05;

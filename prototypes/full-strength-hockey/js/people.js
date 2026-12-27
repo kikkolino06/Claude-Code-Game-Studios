@@ -36,7 +36,7 @@
     g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('normal', new T3.BufferAttribute(q, 3)); g.setAttribute('uv', new T3.BufferAttribute(u, 2));
     g.setAttribute('skinIndex', new T3.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T3.BufferAttribute(sw, 4));
     { const src = L.nums(lod ? h['lod' + lod + 'i'] : h.i), keep = []; for (let i = 0; i < src.length; i += 3) if (Math.max(p[src[i] * 3 + 1], p[src[i + 1] * 3 + 1], p[src[i + 2] * 3 + 1]) > -0.112) keep.push(src[i], src[i + 1], src[i + 2]); g.setIndex(keep); } // the neck ends inside the base layer
-    if (!lod) { g.morphAttributes.position = h.expr.map(e => new T3.BufferAttribute(L.nums(e), 3)); g.morphTargetsRelative = true; }
+    if (!lod) { g.morphAttributes.position = h.expr.concat(F.DATA.lips.shapes).map(e => new T3.BufferAttribute(L.nums(e), 3)); g.morphTargetsRelative = true; }
     g.boundingSphere = new T3.Sphere(new T3.Vector3(), 0.3); heads.set(key, g); return g;
   }
   const part = (d, face) => { const g = new T3.BufferGeometry(), a = Array.isArray(d.p) ? d.p[face] : d.p; g.setAttribute('position', new T3.BufferAttribute(L.nums(a), 3)); g.setAttribute('normal', new T3.BufferAttribute(L.nums(d.n), 3)); g.setIndex(new T3.BufferAttribute(L.nums(d.i), 1)); return g; };
@@ -199,8 +199,8 @@
       this.head.set(hf[0] * s, hf[3] * s, hf[6] * s, h[0], hf[1] * s, hf[4] * s, hf[7] * s, h[1], hf[2] * s, hf[5] * s, hf[8] * s, h[2], 0, 0, 0, 1);
       const c = at(B.spine); this.ball.center.set(c[0], c[1], c[2]);
       if (this.lod === 0) {
-        const m = this.a[2].morphTargetInfluences, e = q.face; if (m) for (let i = 0; i < 7; i++) m[i] = i === 3 ? e[3] * (1 - 0.45 * e[2]) : e[i];
-        if (this.teeth) { const open = e[2], shut = 1 - M.sat(open * 2.6 - 0.22 + e[3] * 0.25); for (let i = 0; i < 3; i++) { const t = this.teeth[i].matrix; this.teeth[i].visible = shut < 0.9; t.copy(this.head).multiply(J2.makeTranslation(0, i ? -0.0025 * shut : 0.0025 * shut - 0.0095 * M.sat(open * 1.5) - 0.0025 * e[3], -0.0085 * shut - 0.002)); if (i) t.multiply(J.makeRotationX(open * 0.20)).multiply(J2.makeTranslation(0, -open * 0.013 - (i === 2 ? open * 0.004 : 0), -open * 0.006 - (i === 2 ? 0.006 : 0))); this.teeth[i].matrixWorld.copy(t); } }
+        const m = this.a[2].morphTargetInfluences, e = q.face; if (m) for (let i = 0; i < 7; i++) m[i] = i === 3 ? e[3] * (1 - 0.45 * e[2]) : e[i]; if (m) for (let i = 7; i < m.length; i++) m[i] = q.lips ? q.lips[i - 7] || 0 : 0;
+        if (this.teeth) { const l = q.lips, out = l ? l[0] + l[1] : 0, open = Math.max(0, e[2] - (l ? l[2] * 0.6 : 0)), shut = 1 - M.sat(open * 2.6 - 0.22 + e[3] * 0.25); for (let i = 0; i < 3; i++) { const t = this.teeth[i].matrix; this.teeth[i].visible = shut < 0.9; t.copy(this.head).multiply(J2.makeTranslation(0, i ? -0.0025 * shut : 0.0025 * shut - 0.0095 * M.sat(open * 1.5) - 0.0025 * e[3], -0.0085 * shut - 0.002 - 0.004 * out)); if (i) t.multiply(J.makeRotationX(open * 0.20)).multiply(J2.makeTranslation(0, -open * 0.013 - (i === 2 ? open * 0.004 : 0), -open * 0.006 - (i === 2 ? 0.006 : 0))); this.teeth[i].matrixWorld.copy(t); } }
       }
       if (this.cut && this.cut.visible) { const c = this.cut.at, m = this.cut.matrix; m.copy(this.head).multiply(J2.makeTranslation(c[0] * this.cut.side, c[1], c[2] - 0.0006)).multiply(J.makeRotationZ(this.cut.side * 0.5)).multiply(Q1.makeScale(0.0085, 0.0017, 0.0018)); this.cut.matrixWorld.copy(m); }
       const u = this.mats.cloth.userData.u, sp = q.speed || 0; u.uWind.value.set(0.004 * sp * (q.kindBack ? -0.5 : 1), 0.0022 + 0.0011 * sp, this.phase);
