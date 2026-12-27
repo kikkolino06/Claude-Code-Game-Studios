@@ -126,7 +126,7 @@
   /** One person between two frames: bones, stick, head and face, ready to draw. */
   F.between = function (a, b, i, t) {
     const o = i * A.N, d = b.data; let j = -1;
-    if (a !== b && a.cut === b.cut) { if (a.key[i] === b.key[i]) j = i; else for (let q = 0; q < a.n; q++) if (a.key[q] === b.key[i]) { j = q; break; } }
+    if (a !== b && a.cut === b.cut) { if (i < a.n && a.key[i] === b.key[i]) j = i; else for (let q = 0; q < a.n; q++) if (a.key[q] === b.key[i]) { j = q; break; } }
     const e = a.data, oo = j * A.N, mix = j < 0 ? k => d[o + k] : k => e[oo + k] + (d[o + k] - e[oo + k]) * t;
     const h = j < 0 ? d[o + 2] : e[oo + 2] + M.wrap(d[o + 2] - e[oo + 2]) * t, out = { x: mix(0), z: mix(1), h, kind: b.kind[i], who: b.who[i], key: b.key[i], size: d[o + A.SIZE], noStick: d[o + A.NOSTICK] > 0, eye: [mix(A.EY), mix(A.EP)], face: [], look: { yaw: j < 0 ? d[o + A.LY] : e[oo + A.LY] + M.wrap(d[o + A.LY] - e[oo + A.LY]) * t, pitch: mix(A.LP) } };
     for (let k = 0; k < S.N; k++) spec[k] = mix(A.SPEC + k);

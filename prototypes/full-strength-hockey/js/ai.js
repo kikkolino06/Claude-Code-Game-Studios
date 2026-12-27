@@ -308,7 +308,7 @@
     // his head: up to read the ice, down at the puck when somebody is on him
     p.scan = (p.scan || 0) - dt;
     if (p.scan <= 0) { p.scanUp = !p.scanUp; p.scan = p.scanUp ? 0.45 + 0.7 * a.sense * (0.6 + w) : 0.22 + 0.30 * (1 - a.hands) * (1.3 - w); if (p.scanUp) p.scanAt = pickLook(W, p, f, near); }
-    p.head.up = p.scanUp && near.d < 5; const at = p.scanUp && p.scanAt ? p.scanAt : [k.x + fx * 1.6, k.z + fz * 1.6, 0];
+    p.head.up = p.scanUp && near.d < 5; const s = p.scanUp ? p.scanAt : null, at = !s ? [k.x + fx * 1.6, k.z + fz * 1.6, 0] : Array.isArray(s) ? s : [s.x, s.z, 1.2]; // a spot, or a man he was already watching
     p.head.tx = at[0]; p.head.tz = at[1]; p.head.ty = at[2];
     // protect it from the nearest man
     if (near.q && near.d < 2.1) { const [ps, pf] = F.toBody(p, near.q.x, near.q.z); p.protect = M.damp(p.protect, Math.abs(ps) > 0.25 || pf < 0.4 ? (ps > 0 ? -1 : 0.9) * M.sat((2.1 - near.d) / 0.9) : 0, 10, dt); } else p.protect = M.damp(p.protect, 0, 8, dt);
@@ -483,8 +483,8 @@
       p.scan = p.scanUp ? 0.28 + 0.12 * W.rand() : 0.7 + 1.6 * (1 - p.a.sense) + 0.6 * W.rand();
       if (p.scanUp) { let b = null, bv = 0; for (const q of W.skaters) if (q !== p) { const d = H(q.x - p.x, q.z - p.z), v = Math.min(3, F.lastSaw(p, q, W)) * (q.team !== p.team ? 1.4 : 1) * M.sat(1.3 - d / 16); if (v > bv) { bv = v; b = q; } } p.scanAt = b; }
     }
-    const q = p.scanUp && p.scanAt && !(dp < 3 && !k.owner) ? p.scanAt : null;
-    h.tx = q ? q.x : k.x; h.tz = q ? q.z : k.z; h.ty = q ? 1.3 : k.y;
+    const q = p.scanUp && p.scanAt && !(dp < 3 && !k.owner) ? p.scanAt : null, at = !q ? [k.x, k.z, k.y] : Array.isArray(q) ? q : [q.x, q.z, 1.3];
+    h.tx = at[0]; h.tz = at[1]; h.ty = at[2];
   }
 
   /** Near the man with the puck: poke, lift, hit or, when he is beaten and careless, hook. */
