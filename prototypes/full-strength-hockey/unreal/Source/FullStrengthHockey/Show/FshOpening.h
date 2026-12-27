@@ -36,7 +36,7 @@ public:
 private:
   struct Reel { std::vector<Take> l; double side = 1; const Skater* shooter = nullptr; };
   void develop(int steps);
-  void caption(const std::string& small, const std::string& large);
+  void caption(const std::string& under, const std::string& large);
   Figure runner(const Skater& p, const Way& way, double s, double v, bool glide = false) const;
   /** The goalie's joints chase a pose the way they do in a match. */
   Figure keeper(Goalie& g, double x, double z, double h, const Spec& want);

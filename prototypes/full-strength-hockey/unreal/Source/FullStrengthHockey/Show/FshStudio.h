@@ -37,7 +37,7 @@ private:
   void stroke(P2 a, P2 b);
   void figure(Image& on, P2 a, P2 b) const;
   /** Everything joined to a point and like it in colour; paint it, or clear it. */
-  void flood(P2 from, int near, const Colour* paint);
+  void flood(P2 from, int reach, const Colour* paint);
   std::vector<Image> steps; std::optional<P2> at, from;
 };
 

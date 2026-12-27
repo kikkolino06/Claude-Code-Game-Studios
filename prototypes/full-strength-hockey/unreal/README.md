@@ -3,65 +3,85 @@ Question: Is a match more fun when what a player can do depends on where their h
 Date: 2026-12-27 -->
 # Full Strength Hockey, for Unreal Engine
 
-A project for Unreal Engine 5.8, the newest version when this was made. **It has never been opened in Unreal**: this
-was made on a machine without it. Every model and clip was loaded back into Blender and measured (`tools/unreal/check.py`);
-the scripts ran only against a stand-in for Unreal.
+The whole game as an Unreal project in C++: the match with its rules, players, goalies, injuries and blade marks,
+menus, sound, replays, the mask studio and the opening with the city.
 
-It holds the rink, the players, the saves and the light, not the playable match. The match is `../index.html`.
+**It has not been built or run in Unreal yet.** It was written on a machine without it. What was checked there:
 
-## Open it
+- the hockey plays the same matches as the browser game, step by step (`Tests/same.sh`);
+- the Unreal side was compiled against the header files of Unreal 5.9, but never linked;
+- the materials went through a shader compiler, and the import ran against a stand-in for the editor.
 
-1. Install Unreal Engine 5.8 from the Epic Games Launcher (Unreal Engine > Library).
-2. Copy this whole `unreal` folder to your computer.
-3. Double-click `FullStrengthHockey.uproject`. Say yes if it asks about plugins.
-4. Wait. The first time, it imports everything and builds the level `/Game/FullStrength/Maps/Rink`. It is finished when
-   the Output Log says `Rink is saved with its hall, light, players, cameras`.
-5. Press Play. You look through an anamorphic lens at ice level. `Camera_Broadcast` is the television view.
+So expect something to fix the first time. The first red line it shows is what is needed to fix it.
 
-If it stops, the red line in the Output Log says where. You can run the steps by hand with
-Tools > Execute Python Script: first `import_full_strength.py`, then `build_rink.py`.
+## What you need
+
+- A Windows PC with a graphics card that runs DirectX 12.
+- **Unreal Engine 5.9** from the Epic Games Launcher. 5.8 should do as well, but was not checked.
+- **Visual Studio 2022 (17.14 or newer) or 2026**, the free Community edition. In its installer, tick
+  **Desktop development with C++** and **Game development with C++**. Unreal cannot build a C++ game without it.
+
+## Start it
+
+1. Put this `unreal` folder in a short place outside OneDrive, for example `C:\Games\Hockey`.
+2. With Unreal 5.8 only: right-click `FullStrengthHockey.uproject`, **Switch Unreal Engine version**, pick 5.8.
+3. Double-click `FullStrengthHockey.uproject`. It says that a module is missing and asks to rebuild it: **Yes**.
+   This takes some minutes and shows little while it works.
+4. The editor opens and brings in the players, the rink and the materials by itself. Wait for the line
+   `Full Strength: ... things are in /Game/FullStrength. Press Play.` in the Output Log (Window > Output Log).
+   Unreal then prepares its shaders for a while, the first time only.
+5. Press **Play**. For the full screen, choose **New Editor Window** or **Standalone Game** in the menu next to it.
+
+The game explains its keys under **How to play**. In the editor's own Play window, Escape ends the game, so pause with P.
+
+To make a program of it that runs without the editor: **Platforms > Windows > Package Project**. This was not tried.
+
+## If it stops
+
+- *"Could not be compiled"*: right-click the `.uproject`, **Generate Visual Studio project files**, open
+  `FullStrengthHockey.sln`, press Ctrl+Shift+B, and take the first line with `error` from the Output window.
+- *The rink or the players are missing*: Output Log, the first red line that starts with `Full Strength`. To bring
+  everything in again: Tools > Execute Python Script, `Content/Python/fsh_import.py`.
+
+## Your own logos
+
+In the game: **Mask studio and club > Draw a logo > Bring in a picture > Open the folder**. That opens
+`Saved/FullStrength/Logos`; pictures you put there (png, jpg, bmp, tga) can go on the mask. What you change is kept in `Saved/FullStrength`.
+
+## What is where
 
 | Folder | What is in it |
 |---|---|
-| `Characters/` | A skater, a goalie and an official on one skeleton (root, 19 bones, one bone for the stick) |
-| `Heads/` | Ten faces on the same skeleton, each with the 52 ARKit face shapes, eyes, teeth and tongue |
-| `Animations/` | 27 clips at 60 frames a second, 15 of them goalie saves, recorded from matches played by the game |
-| `Arena/` | The hall, 6,700 seats, the glass and the ice. The crowd is not in it |
-| `Speech/` | The game's 39 shouts, each as a sound (`.wav`) and the face Audio2Face made for it (`.csv`, 52 ARKit curves, 30 a second) |
-| `Textures/` | All six clubs, home and away: jersey and equipment for a skater and a goalie, masks painted; ice and boards |
+| `Source/FullStrengthHockey/Core` | The hockey: rules, skating, puck, players' heads and decisions, goalies, injuries, every pose |
+| `Source/FullStrengthHockey/Show` | Menus, cameras, sound, replays, jerseys, masks, the studio, the opening and its city |
+| `Source/FullStrengthHockey/Unreal` | The thin part that shows it all in Unreal |
+| `Content/Python` | What the editor runs when the project opens: it makes the materials and brings the models in |
+| `Content/Data` | Sounds, letters, spectators, Audio2Face's faces for the shouts, maps for jerseys and pads |
+| `Characters`, `Heads`, `Arena`, `Textures` | Models and pictures, as they came out of Blender |
+| `Animations`, `Speech` | Not used by the game, which moves everybody itself: 27 recorded clips, and the shouts with their face curves, to use in other work |
+| `Tests` | Plays the same matches in C++ and in the browser's code and compares them |
 
-If the import script stops, drag the folders into the Content Browser instead, `Characters/SK_Skater.fbx` first, with
-**Import Morph Targets** on. Give the other characters, heads and clips the skeleton that `SK_Skater` made.
+`Core` and `Show` are plain C++ that knows nothing of Unreal. Tuning values are in `Core/FshTuning.h`, the same as in
+`../config.js`.
 
-To change a player's club, change his materials, for example to `MI_BBL_Away_SkaterJersey` and `MI_BBL_Away_SkaterGear`. A goalie also has `MI_BBL_Away_GoalieStick`.
+## Audio2Face inside Unreal
 
-## Make them talk with Audio2Face
+The faces NVIDIA's Audio2Face-3D made for the game's own shouts are in the game. For new speech, inside Unreal, you need
+an NVIDIA graphics card and NVIDIA's ACE plugin for Unreal. The heads have the 52 ARKit shapes it moves (`jawOpen`,
+`mouthSmileLeft` and so on).
 
-The game's own shouts are already done. Audio2Face-3D v2.3 listened to all 39 on this project's machine, and the sheets
-in `Speech/` hold what it answered, in the layout of a Live Link Face recording. Neither the sheets nor the steps below
-have been tried in Unreal yet.
-
-For new speech, inside Unreal, you need a PC with an NVIDIA graphics card and NVIDIA's ACE plugin for Unreal.
-
-1. Install the ACE plugin and an Audio2Face-3D model the way NVIDIA's guide says.
-2. In the player's Animation Blueprint, add the node **Apply ACE Face Animations** just before the output pose.
-3. Send speech to the player with the plugin's Audio2Face function.
-
-The node sends curves with ARKit names. The heads use the same names (`jawOpen`, `mouthSmileLeft` and so on), so the
-curves should move the faces directly, without the MetaHuman pose mapping.
-
-## Export again
+## Make the models again
 
 ```bash
-node tools/unreal/dump.js work
-node tools/unreal/record.js work/clips.json 1 2 3 4 5 6 7 8
 python tools/unreal/export_unreal.py work <models> work/clips.json unreal people
 ```
 
-Run the last line again with `heads` and with `clips`, and copy `work/tex` into `Textures`. `<models>` is the folder
-`tools/blender` writes to. The building:
+Again with `heads` and with `clips`; before it, `node tools/unreal/dump.js work` and
+`node tools/unreal/record.js work/clips.json 1 2 3 4 5 6 7 8`. `<models>` is the folder `tools/blender` writes to. The building:
 
 ```bash
 node tools/unreal/arena.js work
 python tools/unreal/export_arena.py work unreal
 ```
+
+`data.js`, `sounds.js`, `shapes.js`, `faces.py` and `fonts.py` in `tools/unreal` make the rest; each says at its top how.

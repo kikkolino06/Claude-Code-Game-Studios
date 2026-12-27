@@ -36,6 +36,8 @@ best features from each of those, very realistic, usable on a computer or a lapt
 
 **Intent:** (none)
 
+> "move the full game to unreal engine"
+
 > "Dont forget to mention that there should be cutscenes where players go on the ice, having few warmup shots, showing goalie warmups, also an outside video of the stadium surrounded by the city"
 
 ## Look and references
@@ -77,6 +79,7 @@ On the default level the other team forechecks and scores on real chances from t
 - [x] Players and goalies built, dressed and lit like the two game pictures the person sent, without their logos, brands or real faces
 - [x] Goalie mask, pads, blocker and catching glove modelled after the pictures the person sent, with two pad designs and two cages, no maker's marks
 - [x] Physically based materials and textures, an anamorphic lens, screen-space reflections, procedural geometry and light in the air
+- [ ] The full game in Unreal Engine 5.9 (`unreal/`), in C++: match, menus, sound, replays, mask studio and opening are written, and checked as far as a machine without Unreal can; not yet built or run there
 - [x] One player against the computer, two players head to head on one computer, or watch; quality levels for laptops
 
 ## Your systems
@@ -86,6 +89,7 @@ On the default level the other team forechecks and scores on real chances from t
 - goalie save animations used as real goalies use them, with desperation saves · in the slice
 - visible blade marks · in the slice
 - injuries · in the slice
+- the full game in Unreal Engine · in the slice
 - customization, the goalie helmet above all · in the slice
 - NVIDIA's Audio2Face on the shouting faces · in the slice
 - best features from each game · in the slice *(guessed: the general hockey ones, never their branded modes)*
@@ -101,7 +105,6 @@ On the default level the other team forechecks and scores on real chances from t
 - a season, a career or trades: grow it
 - a play-by-play commentator with a recorded voice: grow it
 - online play: needs a server
-- a playable Unreal Engine version: `unreal/` is a project for Unreal 5.8 that builds the rink with the players, saves and light, not the match; it was prepared here without Unreal and never opened in it, and `/setup-engine unreal` starts the full version on a computer that has it
 - NVIDIA's Audio2Face plugin inside Unreal: it needs an NVIDIA graphics card. The Audio2Face network itself did run, on the processor, and moves every shouting face in the game
 - learning from TikTok videos: the site shows no videos without signing in, and video cannot be watched from here
 

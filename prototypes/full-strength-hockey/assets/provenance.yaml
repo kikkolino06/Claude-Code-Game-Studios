@@ -54,6 +54,37 @@
   tool: "the game's own pictures, saved by tools/unreal/dump.js and tools/unreal/arena.js"
   date: 2026-12-27
   ships: true
+- path: unreal/Content/Data
+  origin: code
+  tool: "the game's own maps, spectators and looks, written by tools/unreal; faces.bin holds Audio2Face's answers from assets/lips.js"
+  source: {product: "Audio2Face-3D-v2.3-Mark", vendor: NVIDIA, url: https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark}
+  licence: {id: "NVIDIA Open Model License"}
+  date: 2026-12-27
+  ships: true
+- path: unreal/Content/Data/Sound
+  origin: code
+  tool: "the sounds js/audio.js and js/voice.js synthesize, saved as files"
+  date: 2026-12-27
+  ships: true
+- path: unreal/Content/Data/letters.txt
+  origin: licensed
+  tool: "outlines of the letters the game uses, taken out of the fonts in assets"
+  source: {product: "Barlow Condensed, Gelasio, Kaushan Script, Stardos Stencil", url: https://github.com/google/fonts}
+  licence: {id: OFL-1.1}
+  date: 2026-12-27
+  ships: true
+- path: unreal/Heads
+  origin: code
+  tool: "Blender 5.3.1 (bpy) with tools/unreal/export_unreal.py, from the same models as assets/models.js"
+  source: {product: "MakeHuman base mesh, targets and rig", url: https://github.com/makehumancommunity/makehuman}
+  licence: {id: CC0-1.0}
+  date: 2026-12-27
+  ships: true
+- path: unreal/Characters
+  origin: code
+  tool: "Blender 5.3.1 (bpy) with tools/unreal/export_unreal.py, from the same models as assets/models.js"
+  date: 2026-12-27
+  ships: true
 - path: assets/textures-gear.js
   origin: code
   tool: "baked in Blender (Cycles) by tools/blender/build_body.py"
