@@ -105,7 +105,7 @@ double overall(const PlayerInfo& p) { return (p.a.speed + p.a.hands + p.a.shot +
 std::vector<Club> makeClubs() {
   std::vector<Club> list;
   const auto add = [&](const char* id, const char* city, const char* name, const char* crest, double rate, double press, const Kit& home, const Kit& away) {
-    Club c{}; c.id = id; c.city = city; c.name = name; c.crest = crest; c.rate = rate; c.press = press; c.home = home; c.away = away; list.push_back(c);
+    Club c{}; c.key = c.id = id; c.city = city; c.name = name; c.crest = crest; c.rate = rate; c.press = press; c.home = home; c.away = away; list.push_back(c);
   };
   add("PVB", "Port Varen", "Breakers", "wave", 0.03, 0.55,
     { 0x0c2146, 0x8fd3ee, 0xf5f8fa, 0x0a1a38, 0x8fd3ee, 0x0c2146, 0x0c2146, 0x8fd3ee, 0xf5f8fa, 0x8fd3ee },

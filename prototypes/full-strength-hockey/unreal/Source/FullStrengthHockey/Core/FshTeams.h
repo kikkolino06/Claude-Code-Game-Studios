@@ -36,14 +36,15 @@ std::string shortName(const PlayerInfo& p);
 struct Kit { uint32_t base, trim, line, pants, stripe, helmet, gloves, gloveTrim, number, edge; };
 
 struct Club {
-  const char* id; const char* city; const char* name; const char* crest;
+  std::string key;              // how he is known to what is kept, whatever he is renamed to
+  std::string id, city, name, crest;
   double rate, press;           // how strong the roster is; how hard they chase
   Kit home, away;
   PlayerInfo F[4][3];           // lines: left wing, centre, right wing
   PlayerInfo D[3][2];           // pairs: left, right
   PlayerInfo G[2];
   double attack = 0, defence = 0, goal = 0; // ratings for the menu
-  std::string full() const { return std::string(city) + " " + name; }
+  std::string full() const { return city + " " + name; }
   std::vector<const PlayerInfo*> all() const;
 };
 constexpr int kClubs = 6;
