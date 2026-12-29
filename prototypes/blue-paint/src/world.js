@@ -464,9 +464,9 @@
     renderer.setSize(cssW, cssH, false);
   };
 
-  W.setCamera = function (pos, look, fov) {
+  W.setCamera = function (pos, look, fov, roll = 0) {
     camera.position.copy(pos);
-    camera.up.set(0, 1, 0);
+    camera.up.set(Math.sin(roll), Math.cos(roll), 0);
     camera.lookAt(look);
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   };

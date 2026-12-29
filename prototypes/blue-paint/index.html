@@ -156,7 +156,8 @@ function humanInput() {
     sprint: k('ShiftLeft') || k('ShiftRight'),
     down: k('Space') || k('KeyC'),
     paddle: mouse.right || k('KeyF'),
-    poke: mouse.clicked || pressed('KeyE'),
+    poke: mouse.clicked || pressed('KeyG'),
+    dive: pressed('KeyQ') ? 1 : pressed('KeyE') ? -1 : 0, // +x is screen left
     aim,
   };
 }
@@ -181,7 +182,9 @@ function maskCamera(dt) {
   const fwd = tmpV().set(Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), Math.cos(view.yaw) * Math.cos(view.pitch));
   const pos = eye.clone().addScaledVector(tmpV().set(Math.sin(g.yaw), 0, Math.cos(g.yaw)), -0.27);
   pos.y += 0.07;
-  BlueWorld.setCamera(pos, pos.clone().add(fwd), tune.maskFov);
+  pos.y = Math.max(pos.y, 0.42);
+  // your head goes over with you in a dive
+  BlueWorld.setCamera(pos, pos.clone().add(fwd), tune.maskFov, (g.dive || 0) * 0.55 * (g.diveDir || 0));
 }
 function broadcastCamera() {
   const g = game.S.goalie;

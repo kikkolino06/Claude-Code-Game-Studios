@@ -43,6 +43,9 @@
   // in: {b, pd, poke, glove:V, block:V, look:V, leanX, push, tall, crouch, flip, ext}
   // crouch: knees and back bend to reach down; flip: catcher turned fingers-down;
   // ext: -1..1, in the butterfly, one pad kicks out toward that side
+  // close: 0..1, the catching glove folds shut
+  // dive: 0..1, laid out toward diveSide (+1 glove side), reaching at height diveH
+  const turn = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
   function goalie(p, body) {
     const b = clamp(p.b || 0, 0, 1), pd = clamp(p.pd || 0, 0, 1), poke = clamp(p.poke || 0, 0, 1);
     const lean = clamp(p.leanX || 0, -1, 1), tall = clamp(p.tall || 0, 0, 1); // tall: standing at ease
@@ -51,10 +54,17 @@
     const crouch = clamp(p.crouch || 0, 0, 1), flip = clamp(p.flip || 0, 0, 1), ext = clamp(p.ext || 0, -1, 1);
     const pelvisPos = V(lean * 0.11, lerp(lerp(0.875, 0.545, b) - pd * 0.05 - crouch * 0.20 * (1 - b), 1.005, tall), lerp(-0.07, -0.02, b));
     const pitch = lerp(lerp(0.46, 0.20, b) + pd * 0.22 + poke * 0.30 + crouch * 0.24, 0.05, tall);
-    const pelvisQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * 0.4, lean * 0.10, -lean * 0.12, 'YXZ'));
+    const pelvisQ = turn(pitch * 0.4, lean * 0.10, -lean * 0.12);
+    const d = clamp(p.dive || 0, 0, 1), ds = p.diveSide < 0 ? -1 : 1;
+    const aimH = clamp(p.diveH === undefined ? 0.45 : p.diveH, 0.10, 1.30), hi = clamp((aimH - 0.35) / 0.9, 0, 1);
+    if (d > 0) {
+      pelvisPos.lerp(V(-ds * 0.10, lerp(0.30, 0.58, hi), -0.02), d);
+      pelvisQ.slerp(turn(0.12, 0, -ds * lerp(1.25, 0.75, hi)), d);
+    }
     out.g_pelvis = new THREE.Matrix4().compose(pelvisPos, pelvisQ, V(1, 1, 1));
     const waist = V(0, 0.130, 0).applyMatrix4(out.g_pelvis);
-    const chestQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, lean * 0.16, -lean * 0.24, 'YXZ'));
+    const chestQ = turn(pitch, lean * 0.16, -lean * 0.24);
+    if (d > 0) chestQ.slerp(turn(0.22, 0, -ds * lerp(1.45, 0.90, hi)), d);
     out.g_chest = new THREE.Matrix4().compose(waist, chestQ, V(1, 1, 1));
     const neck = V(0, 0.515, -0.004).applyMatrix4(out.g_chest);
     pts.chest = V(0, 0.28, 0.04).applyMatrix4(out.g_chest);
@@ -65,7 +75,7 @@
     const to = (p.look || V(0, 0, 8)).clone().sub(eyeGuess);
     const yaw = clamp(Math.atan2(to.x, to.z), -1.15, 1.15);
     const down = clamp(-Math.atan2(to.y, Math.hypot(to.x, to.z)), -0.45, 0.75);
-    const headQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(down * 0.7, yaw * 0.85, 0, 'YXZ'));
+    const headQ = turn(down * 0.7, yaw * 0.85, -ds * d * 0.55);
     out.g_head = new THREE.Matrix4().compose(neck, headQ, V(1, 1, 1));
     pts.head = V(0, 0.15, 0.0).applyMatrix4(out.g_head);
     pts.eye = V(0, 0.152, 0.075).applyMatrix4(out.g_head);
@@ -74,11 +84,15 @@
     const glove = p.glove.clone();
     const block = vlerp(p.block, V(-0.40, 0.135, 0.52), pd);
     block.z += poke * 0.28;
+    if (d > 0) { // the hand on the side you dive to reaches; the other trails across
+      const lead = V(ds * 0.90, aimH, 0.36), trail = V(ds * 0.22, lerp(0.16, 0.50, hi), 0.54);
+      glove.lerp(ds > 0 ? lead : trail, d); block.lerp(ds > 0 ? trail : lead, d);
+    }
     const sw = body.shoulderWidth / 2 - 0.012;
     const arms = [['L', 1, glove], ['R', -1, block]];
     for (const [s, side, target] of arms) {
       const shoulder = V(side * sw, 0.415, -0.012).applyMatrix4(out.g_chest);
-      const ik = twoBone(shoulder, target, body.upperArm, body.forearm, V(side * 0.85, -0.55, -0.45));
+      const ik = twoBone(shoulder, target, body.upperArm, body.forearm, vlerp(V(side * 0.85, -0.55, -0.45), V(-ds * 0.2, -0.4, -0.9), d));
       out['g_uparm_' + s] = seg(shoulder, ik.mid, FWD);
       out['g_forearm_' + s] = seg(ik.mid, ik.end, FWD);
       pts['shoulder_' + s] = shoulder; pts['elbow_' + s] = ik.mid; pts['wrist_' + s] = ik.end;
@@ -94,17 +108,26 @@
     const gUp = vlerp(vlerp(reachUp, V(0.62, -0.78, 0.10).normalize(), flip * (1 - low * 0.5)), V(0.75, -0.55, 0.25), tall).normalize();
     const show = clamp(p.show || 0, 0, 1); // after a catch: the pocket is turned to your own eyes
     const palm = tall > 0.5 ? V(0.12, 0.05, -1) : vlerp(face(gw), pts.eye.clone().sub(gw).normalize(), show).normalize();
+    if (d > 0) gUp.lerp(ds > 0 ? V(0.95, 0.30, 0) : V(0.25, 0.92, 0.1), d).normalize();
     out.g_catcher = frame(gw, vlerp(gUp, V(0.35, 0.94, 0.0), show).normalize(), palm);
-    pts.glovePocket = V(0.0, 0.225, 0.035).applyMatrix4(out.g_catcher);
-    pts.gloveTrap = V(-0.02, 0.33, 0.03).applyMatrix4(out.g_catcher);
+    // the two halves of the pocket fold toward each other around the puck
+    const close = clamp(p.close || 0, 0, 1), hinge = -0.055;
+    const fold = angle => out.g_catcher.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, hinge))
+      .multiply(new THREE.Matrix4().makeRotationY(angle)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -hinge));
+    out.g_catch_t = fold(close * 1.22);
+    out.g_catch_f = fold(-close * 1.80); // the finger side wraps right over the thumb
+    pts.glovePocket = V(0.0, 0.215, -0.045).applyMatrix4(out.g_catcher);
+    pts.gloveTrap = V(-0.02, 0.33, -0.01).applyMatrix4(out.g_catcher);
     // blocker board stays square to the shooter
     const bw = pts.wrist_R;
     const bUp = V(-0.10 + tall * 0.66, 1, 0.02 + pd * 0.1).normalize();
+    if (d > 0) bUp.lerp(ds < 0 ? V(-0.75, 0.65, 0) : V(0.15, 1, 0), d).normalize();
     out.g_blocker = frame(bw, bUp, face(bw));
     pts.blockerCentre = V(0, 0.045, 0.075).applyMatrix4(out.g_blocker);
 
     // stick: hangs from the blocker hand to a heel on the ice in front of the five-hole
     const heelAim = vlerp(vlerp(vlerp(V(-0.15, 0.0, 0.62), V(0.20, 0.02, 0.52), pd), V(-0.12, 0.0, 1.55), poke), V(0.52, 0.34, 0.62), tall);
+    if (d > 0) heelAim.lerp(ds < 0 ? V(-1.75, 0.02, 0.50) : V(0.30, 0.02, 0.68), d);
     const reach = 26 * 0.0254;
     let dir = heelAim.clone().sub(bw).normalize();
     let heel = bw.clone().addScaledVector(dir, reach);
@@ -132,12 +155,20 @@
       const kneeB = hip.clone().addScaledVector(kneeDown.sub(hip).normalize(), body.thigh);
       const ankleDown = V(side * (0.590 + 0.24 * kick), 0.140, 0.060);
       const ankleB = kneeB.clone().addScaledVector(ankleDown.sub(kneeB).normalize(), body.shin);
-      const knee = vlerp(stand.mid, kneeB, b);
-      const ankle = vlerp(stand.end, ankleB, b);
+      let knee = vlerp(stand.mid, kneeB, b);
+      let ankle = vlerp(stand.end, ankleB, b);
       knee.y = Math.max(knee.y, lerp(0.4, 0.14, b));
+      const under = side * ds > 0; // diving, the legs trail behind, one on top of the other
+      if (d > 0) {
+        const kneeD = V(pelvisPos.x - ds * 0.42, under ? 0.15 : 0.38, under ? 0.07 : -0.05);
+        const ankleD = V(kneeD.x - ds * 0.44, under ? 0.13 : 0.33, under ? 0.01 : -0.11);
+        knee = hip.clone().addScaledVector(knee.lerp(kneeD, d).sub(hip).normalize(), body.thigh);
+        ankle = knee.clone().addScaledVector(ankle.lerp(ankleD, d).sub(knee).normalize(), body.shin);
+        knee.y = Math.max(knee.y, 0.13); ankle.y = Math.max(ankle.y, 0.12);
+      }
       out['g_thigh_' + s] = seg(hip, knee, FWD);
       out['g_shin_' + s] = seg(knee, ankle, FWD);
-      const padFace = vlerp(V(side * 0.20, 0, 1), V(0, 0, 1), b).normalize();
+      const padFace = vlerp(vlerp(V(side * 0.20, 0, 1), V(0, 0, 1), b), V(0, 0.18, 1), d).normalize();
       out['g_pad_' + s] = frame(ankle, knee.clone().sub(ankle), padFace);
       const toes = vlerp(V(side * 0.30, 0, 1), V(side * 1, 0, -0.35), b).normalize();
       out['g_skate_' + s] = frame(ankle, UP, toes);

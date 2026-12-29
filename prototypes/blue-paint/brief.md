@@ -16,11 +16,14 @@ Go-ahead: use blender and unreal engine repo for everything, u get every access 
 
 After the go-ahead: "This is how the goalie should look like" (with a picture of a goalie in dark gear with gold claw stripes), "and send pictures", "good luck and send me updates", "The gear too, everything should be exact"
 
+After play: make it look more realistic, like NHL 27
+After play: Add depth to the catcher and make it close if u catch the puck, and put in divinh
+
 **Pitch:** You're the goalie: read the shooter through your own cage and take the puck away. *(inferred (strong))*
 
 **Genre:** ice hockey goalie simulator
 
-**Controls:** mouse moves glove, blocker and stick; WASD moves you in the crease; Space drops into the butterfly; V switches view, X shows the skeleton *(V and X guessed)*
+**Controls:** mouse moves glove, blocker and stick; WASD moves you in the crease; Space drops into the butterfly; Q and E dive left and right; V switches view, X shows the skeleton *(V and X guessed)*
 
 **Question:** does stopping a puck through the mask feel tense and fair? *(guessed)*
 
@@ -55,6 +58,8 @@ Period 1 has shots you can read. Around shot 8 the top corners get hard, and lat
 - [x] Wrist shots, slap shots and dekes at real puck speeds, with rebounds
 - [x] Modes: match (10, 30 or 50 shots), endless, shootout, training
 - [x] Scoreboard, results and sounds for pads, glove, post and goal horn
+- [x] A deep catching glove that closes on the puck
+- [x] Diving saves
 
 ## Your systems
 - saving · in the slice *(guessed)*

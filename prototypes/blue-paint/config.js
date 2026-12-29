@@ -15,6 +15,8 @@ window.CONFIG = {
   slideSpeed: { value: 2.7, min: 1.5, max: 4, step: 0.1 },         // m/s, butterfly slide
   butterflyDown: { value: 0.12, min: 0.06, max: 0.3, step: 0.01 }, // s to drop
   butterflyUp: { value: 0.24, min: 0.1, max: 0.5, step: 0.01 },    // s to get up
+  diveSpeed: { value: 2.0, min: 1.0, max: 5, step: 0.1 },          // m/s, the launch
+  diveTime: { value: 1.2, min: 0.9, max: 1.8, step: 0.05 },        // s from launch to back on your skates
   aimReach: { value: 1.05, min: 0.8, max: 1.4, step: 0.05 },       // m, how far the mouse edge reaches sideways
 
   // shooters: shot speeds at "NHL speed", in miles per hour

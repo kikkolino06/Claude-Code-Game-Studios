@@ -10,6 +10,7 @@
   "padBootIn": 7.0,
   "catcherPerimeterIn": 44.75,
   "catcherHeelToTrapIn": 14.2,
+  "catcherPocketDepthIn": 3.7,
   "catcherCuffWidthIn": 4.0,
   "catcherCuffLengthIn": 7.5,
   "blockerWidthIn": 8.0,
@@ -25,6 +26,6 @@
   "netHeightIn": 48.0,
   "puckDiameterIn": 3.0,
   "puckThicknessIn": 1.0,
-  "triangles": 113942,
+  "triangles": 120278,
   "goalieHeightM": 1.88
 }

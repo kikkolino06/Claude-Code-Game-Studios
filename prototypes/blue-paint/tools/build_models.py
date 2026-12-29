@@ -72,7 +72,7 @@ mat("pants", (0.004, 0.0045, 0.006), 0.72)
 mat("pad", (0.005, 0.0052, 0.0065), 0.40)
 mat("padtrim", (0.40, 0.27, 0.085), 0.36, 0.3)
 mat("leather", (0.009, 0.009, 0.011), 0.46)
-mat("palm", (0.030, 0.018, 0.009), 0.6)
+mat("palm", (0.062, 0.034, 0.015), 0.55, 0.0, True)
 mat("strap", (0.022, 0.023, 0.028), 0.7)
 mat("lace", (0.60, 0.53, 0.34), 0.75)
 mat("armor", (0.028, 0.030, 0.036), 0.82)
@@ -274,7 +274,7 @@ def paint_glove():
     for k in range(3):
         claw(a, size, (0.085 + k * 0.026, 0.082), (0.062 + k * 0.026, 0.028), 0.009, GOLD if k % 2 else CREAM, 3, 0.55)
     weave(a, 0.010)
-    texmat("glovetex", a, 0.44)
+    texmat("glovetex", a, 0.44, 0.0, True)
 
 
 def paint_mask():
@@ -658,51 +658,115 @@ def pad(nd, side):
 
 
 # ================================================================ CATCHER
+# A real pocket: a bowl with a leather inside, built as two halves (thumb side and finger
+# side) that the game folds shut around the puck.
+POCKET_DEPTH = 0.095
+
+
 def catcher():
-    nd = "g_catcher"
     raw = [(-0.055, 0.005), (-0.115, 0.040), (-0.158, 0.120), (-0.172, 0.215), (-0.160, 0.305), (-0.128, 0.352),
            (-0.092, 0.352), (-0.066, 0.322), (-0.040, 0.372), (0.020, 0.404), (0.085, 0.400), (0.140, 0.368),
            (0.172, 0.300), (0.180, 0.210), (0.165, 0.110), (0.125, 0.040), (0.060, 0.002)]
     outline = scale_outline(raw, 44.75 * IN)
     MEASURE["catcherPerimeterIn"] = round(outline_length(outline) / IN, 2)
     MEASURE["catcherHeelToTrapIn"] = round(max(y for _, y in outline) / IN, 1)
+    MEASURE["catcherPocketDepthIn"] = round(POCKET_DEPTH / IN, 1)
+    ymin, ymax = min(y for _, y in outline), max(y for _, y in outline)
 
-    def bend(v):
-        r = (v.x * v.x + (v.y - 0.19) ** 2)
-        return Vector((v.x, v.y, v.z + r * 0.9 - 0.012))
+    def bowl(x, y):
+        r = (x / 0.176) ** 2 + ((y - 0.205) / 0.212) ** 2
+        return -POCKET_DEPTH * max(0.0, 1.0 - r) ** 0.62
 
-    prism(nd, outline, -0.030, 0.016, "glovetex", 0.018, warp=bend, segments=3)
-    inner = [(x * 0.80, (y - 0.20) * 0.76 + 0.19) for x, y in outline]
-    prism(nd, inner, 0.010, 0.024, "palm", 0.006, warp=bend)
-    rim = [(x, y, bend(Vector((x, y, 0.018))).z) for x, y in outline]
-    tube(nd, smooth_path(rim, 5, True), 0.0095, "padtrim", 8, closed=True)
-    lace = [(x * 0.93, (y - 0.2) * 0.93 + 0.2) for x, y in outline]
-    lp = smooth_path([(x, y, bend(Vector((x, y, 0.028))).z) for x, y in lace], 8, True)
-    for i in range(0, len(lp) - 2, 3):
-        tube(nd, [lp[i], lp[i + 1] + Vector((0, 0, 0.004)), lp[i + 2]], 0.0024, "lace", 5)
-    # T-trap webbing
-    for i in range(7):
-        t = i / 6
-        a = (-0.085 + 0.185 * t, 0.268)
-        b = (-0.045 + 0.150 * t, 0.392 - 0.01 * abs(t - 0.5))
-        for (p, q) in ((a, (b[0] + 0.022, b[1])), ((a[0] + 0.022, a[1]), b)):
-            tube(nd, [(p[0], p[1], bend(Vector((p[0], p[1], 0.030))).z), (q[0], q[1], bend(Vector((q[0], q[1], 0.030))).z)], 0.0028, "lace", 5)
-    for i in range(5):
-        y = 0.282 + i * 0.022
-        tube(nd, [(x, y, bend(Vector((x, y, 0.033))).z) for x in (-0.075, -0.02, 0.04, 0.10)], 0.0018, "lace", 5)
-    for y in (0.262, 0.395):
-        tube(nd, smooth_path([(x, y - 1.2 * x * x, bend(Vector((x, y, 0.032))).z) for x in (-0.085, -0.02, 0.05, 0.11)], 6), 0.0065, "leather", 7)
-    # finger stall seams and thumb panel
-    for x0 in (0.085, 0.130):
-        tube(nd, smooth_path([(x, y, bend(Vector((x, y, 0.028))).z) for x, y in ((x0 * 0.55, 0.05), (x0, 0.14), (x0 * 1.04, 0.26))], 6), 0.0030, "leather", 6)
-    prism(nd, [(-0.150, 0.14), (-0.110, 0.10), (-0.088, 0.30), (-0.125, 0.335), (-0.150, 0.28)], 0.012, 0.030, "pad", 0.006, warp=bend)
-    # cuff: 4 in wide, under 8 in long
+    def span(y):
+        xs = []
+        for i in range(len(outline)):
+            (ax, ay), (bx, by) = outline[i], outline[(i + 1) % len(outline)]
+            if (ay - y) * (by - y) <= 0 and abs(by - ay) > 1e-9:
+                xs.append(ax + (bx - ax) * (y - ay) / (by - ay))
+        return (min(xs), max(xs))
+
+    front = lambda x, y: (x, y, bowl(x, y) + 0.012)
+    back = lambda x, y: (x, y, bowl(x, y) * 1.10 - 0.026)
+    rows, cols = 40, 18
+    for nd, lo, hi in (("g_catch_t", -1.0, 0.003), ("g_catch_f", -0.003, 1.0)):
+        grid = []
+        for r in range(rows + 1):
+            y = min(max(ymin + (ymax - ymin) * r / rows, ymin + 0.0015), ymax - 0.0015)
+            x0, x1 = span(y)
+            x0, x1 = max(x0, lo), min(x1, hi)
+            x1 = max(x1, x0)
+            grid.append([(x0 + (x1 - x0) * c / cols, y) for c in range(cols + 1)])
+        n = cols + 1
+        fv = [front(x, y) for row in grid for x, y in row]
+        bv = [back(x, y) for row in grid for x, y in row]
+        ff, bf = [], []
+        for r in range(rows):
+            for c in range(cols):
+                q = r * n + c
+                ff.append([q, q + 1, q + n + 1, q + n])
+                bf.append([q, q + n, q + n + 1, q + 1])
+        add(nd, fv, ff, "palm")
+        add(nd, bv, bf, "glovetex")
+        # the edge that joins inside to outside
+        loop = [c for c in range(n)] + [r * n + cols for r in range(1, rows + 1)] \
+            + [rows * n + c for c in range(cols - 1, -1, -1)] + [r * n for r in range(rows - 1, 0, -1)]
+        ev = [fv[i] for i in loop] + [bv[i] for i in loop]
+        k = len(loop)
+        add(nd, ev, [[i, (i + 1) % k, k + (i + 1) % k, k + i] for i in range(k)], "pad")
+
+        # rim binding and lacing around this half's part of the outline
+        side = -1 if nd == "g_catch_t" else 1
+        ring_pts = []
+        for i in range(len(outline)):
+            (ax, ay), (bx, by) = outline[i], outline[(i + 1) % len(outline)]
+            for j in range(8):
+                t = j / 8
+                ring_pts.append((ax + (bx - ax) * t, ay + (by - ay) * t))
+        mine = [side * px >= -0.004 for px, _ in ring_pts]
+        start = next(i for i in range(len(ring_pts)) if mine[i] and not mine[i - 1])
+        arc = []
+        for i in range(len(ring_pts)):
+            j = (start + i) % len(ring_pts)
+            if not mine[j]:
+                break
+            arc.append(ring_pts[j])
+        rim = [(x, y, bowl(x, y) + 0.004) for x, y in arc]
+        tube(nd, rim, 0.0105, "padtrim", 8)
+        lace = [(x * 0.90, (y - 0.205) * 0.91 + 0.205) for x, y in arc]
+        for i in range(0, len(lace) - 4, 5):
+            a, b, c = lace[i], lace[i + 2], lace[i + 4]
+            tube(nd, [front(*a), (b[0] * 1.04, b[1], bowl(*b) + 0.022), front(*c)], 0.0024, "lace", 5)
+
+        # the T-trap webbing over the top of the pocket
+        def web(p, q):
+            pts = [(p[0] + (q[0] - p[0]) * t / 5, p[1] + (q[1] - p[1]) * t / 5) for t in range(6)]
+            pts = [(x, y) for x, y in pts if side * x >= -0.003 and span(min(max(y, ymin + 0.002), ymax - 0.002))[0] <= x <= span(min(max(y, ymin + 0.002), ymax - 0.002))[1]]
+            if len(pts) > 1:
+                tube(nd, [(x, y, bowl(x, y) * 0.55 + 0.012) for x, y in pts], 0.0028, "lace", 5)
+
+        for i in range(9):
+            x = -0.100 + 0.200 * i / 8
+            web((x, 0.270), (x + 0.050, 0.392))
+            web((x + 0.050, 0.270), (x, 0.392))
+        for yy in (0.268, 0.330, 0.392):
+            web((-0.105, yy - 0.004), (0.0, yy + 0.006))
+            web((0.0, yy + 0.006), (0.130, yy - 0.012))
+    # finger stall seams, and the thumb panel
+    for x0 in (0.080, 0.125):
+        tube("g_catch_f", [front(x0 * (0.55 + 0.45 * math.sin(min(1.0, t / 0.6) * math.pi / 2)), 0.055 + 0.235 * t) for t in [i / 12 for i in range(13)]], 0.0034, "leather", 6)
+    tube("g_catch_t", [front(x, y) for x, y in ((-0.135, 0.11), (-0.112, 0.18), (-0.105, 0.26), (-0.125, 0.32))], 0.0080, "padtrim", 7)
+    # the pocket stitching where the puck lands
+    tube("g_catch_f", [front(0.004 + 0.075 * math.sin(a), 0.205 - 0.085 * math.cos(a)) for a in [i * math.pi / 16 for i in range(17)]], 0.0022, "lace", 5)
+    tube("g_catch_t", [front(-0.004 - 0.075 * math.sin(a), 0.205 - 0.085 * math.cos(a)) for a in [i * math.pi / 16 for i in range(17)]], 0.0022, "lace", 5)
+
+    # cuff: 4 in wide, under 8 in long, and the heel that joins it to the pocket
+    nd = "g_catcher"
     cuff_w, cuff_len = 4.0 * IN, 7.5 * IN
     MEASURE["catcherCuffWidthIn"] = round(cuff_w / IN, 2)
     MEASURE["catcherCuffLengthIn"] = round(cuff_len / IN, 2)
-    prism(nd, rounded_rect(cuff_len, cuff_w, 0.022, 0.0, -cuff_w / 2 + 0.008), -0.010, 0.038, "glovetex", 0.014)
-    
-    tube(nd, [(-0.085, -0.065, 0.030), (0, -0.072, 0.044), (0.085, -0.065, 0.030)], 0.008, "strap", 7)
+    prism(nd, rounded_rect(cuff_len, cuff_w, 0.022, 0.0, -cuff_w / 2 + 0.008), -0.034, 0.022, "glovetex", 0.014)
+    prism(nd, rounded_rect(0.110, 0.042, 0.014, 0.0, 0.018), -0.046, 0.000, "pad", 0.012)
+    tube(nd, [(-0.085, -0.065, 0.014), (0, -0.072, 0.028), (0.085, -0.065, 0.014)], 0.008, "strap", 7)
 
 
 # ================================================================ BLOCKER + STICK

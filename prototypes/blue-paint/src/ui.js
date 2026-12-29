@@ -85,7 +85,7 @@
     if (bottom.y + 62 < 682) text(BLURB[st.mode], 62, bottom.y + 58, 16, DIM);
     panel(660, 590, 580, 100);
     text('Mouse: glove, blocker and stick.   WASD: move.', 682, 616, 16, INK);
-    text('Space: butterfly.   Shift: push across.   Click: poke check.', 682, 642, 16, INK);
+    text('Space: butterfly.   Q / E: dive.   Shift: push.   Click: poke.', 682, 642, 16, INK);
     text('F or right button: paddle down.   V view   X skeleton   P pause   M mute', 682, 668, 15, DIM);
   }
 
@@ -111,6 +111,7 @@
   function inset(game) {
     const S = game.S, x = 1032, y = 520, w = 232, h = 184;
     panel(x, y, w, h);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     const scale = 84, cx = x + w / 2, base = y + h - 16;
     const M = BlueGame.goalieMatrix(S), P = S.goalie.pose.points, nodes = S.goalie.pose.nodes;
     const at = v => { const q = v.clone().applyMatrix4(M); return [cx - q.x * scale, base - q.y * scale]; };
@@ -135,6 +136,7 @@
       ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(cx - pk.p.x * scale, base - pk.p.y * scale, 6, 0, 7); ctx.fill();
     }
     ctx.lineCap = 'butt';
+    ctx.restore();
     text('WHAT YOU COVER', x + w / 2, y + 14, 14, DIM, 'center');
   }
 
@@ -152,12 +154,13 @@
     text(String(S.saves), 540, 46, 40, GREEN, 'center', 800); text('SAVES', 540, 76, 14, DIM, 'center');
     text(String(S.goals), 640, 46, 40, RED, 'center', 800); text('GOALS', 640, 76, 14, DIM, 'center');
     text(sv(S.saves, S.faced), 740, 46, 34, INK, 'center', 800); text('SAVE %', 740, 76, 14, DIM, 'center');
-    panel(1030, 14, 234, 78);
+    panel(1030, 14, 234, 98);
     text(view.first ? 'V  view from behind the net' : 'V  view through your mask', 1048, 36, 15, DIM);
     text(view.xray ? 'X  hide the skeleton' : 'X  show the skeleton', 1048, 56, 15, DIM);
-    text('P  pause      M  mute', 1048, 76, 15, DIM);
+    text('Q / E  dive left / right', 1048, 76, 15, DIM);
+    text('P  pause      M  mute', 1048, 96, 15, DIM);
     inset(game);
-    if (S.coach && S.phase !== 'after' && S.phase !== 'banner') {
+    if (S.coach && S.phase !== 'after' && S.phase !== 'banner' && S.msg.t <= 0) {
       ctx.font = `600 19px ${FONT}`;
       const wide = ctx.measureText(S.coach).width + 56;
       panel(640 - wide / 2, 104, wide, 58, GOLD);

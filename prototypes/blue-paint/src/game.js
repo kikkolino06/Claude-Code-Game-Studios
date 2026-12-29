@@ -150,9 +150,25 @@
 
   function updateGoalie(S, dt, input, hooks) {
     const g = S.goalie;
-    if (input.down && !g.wasDown) { hooks.sound('scrape', 0.9); butterflyMarks(S, hooks); }
-    g.wasDown = input.down;
-    g.b = clamp(g.b + (input.down ? dt / tune.butterflyDown : -dt / tune.butterflyUp), 0, 1);
+    // the dive: launch, lay out, land, get up
+    g.diveCd = (g.diveCd || 0) - dt;
+    if (input.dive && !g.diving && g.diveCd <= 0) {
+      g.diving = true; g.diveT = 0; g.landed = false; g.diveDir = input.dive;
+      g.diveReach = Math.max(Math.abs(g.x), 0.45); // you end up at the post, not past it
+      g.diveH = input.aim ? clamp(input.aim.y, 0.1, 1.3) : 0.45;
+      hooks.sound('scrape', 1.5);
+    }
+    if (g.diving) {
+      g.diveT += dt;
+      if (g.diveT < 0.14 && input.aim) g.diveH = clamp(input.aim.y, 0.1, 1.3);
+      g.dive = g.diveT < 0.20 ? smooth(0, 0.20, g.diveT) : 1 - smooth(0.72, tune.diveTime, g.diveT);
+      if (!g.landed && g.diveT > 0.22) { g.landed = true; hooks.sound('body'); diveMarks(S, hooks); }
+      if (g.diveT >= tune.diveTime) { g.diving = false; g.dive = 0; g.diveCd = 0.12; }
+    }
+    const down = input.down && !g.diving;
+    if (down && !g.wasDown) { hooks.sound('scrape', 0.9); butterflyMarks(S, hooks); }
+    g.wasDown = down;
+    g.b = clamp(g.b + (down ? dt / tune.butterflyDown : -dt / tune.butterflyUp), 0, 1);
     g.pd = clamp(g.pd + (input.paddle ? dt / 0.12 : -dt / 0.18), 0, 1);
     g.pokeCd -= dt;
     if (input.poke && g.pokeCd <= 0) { g.pokeT = 0.36; g.pokeCd = 0.85; hooks.sound('scrape', 0.6); }
@@ -160,7 +176,10 @@
     g.poke = g.pokeT > 0 ? Math.sin(Math.PI * (1 - g.pokeT / 0.36)) : 0;
 
     const px = g.x, pz = g.z;
-    if (g.b < 0.5) {
+    if (g.diving) {
+      g.vx = g.diveT < 0.20 ? g.diveDir * tune.diveSpeed : g.vx * Math.exp(-7 * dt);
+      g.vz *= Math.exp(-7 * dt);
+    } else if (g.b < 0.5) {
       const sp = input.sprint ? tune.tpushSpeed : tune.shuffleSpeed, acc = input.sprint ? 16 : 12;
       const tx = input.mx * sp, tz = input.mz * sp * 0.8;
       g.vx += clamp(tx - g.vx, -acc * dt, acc * dt);
@@ -172,9 +191,9 @@
       else if (g.slideArmed) { g.vx = input.mx * tune.slideSpeed; g.vz = input.mz * tune.slideSpeed * 0.4; g.slideArmed = false; hooks.sound('scrape', 1.2); }
       g.vx *= Math.exp(-2.4 * dt); g.vz *= Math.exp(-3.5 * dt);
     }
-    g.x = clamp(g.x + g.vx * dt, -1.2, 1.2);
+    g.x = clamp(g.x + g.vx * dt, g.diving ? -g.diveReach : -1.2, g.diving ? g.diveReach : 1.2);
     g.z = clamp(g.z + g.vz * dt, 0.22, 1.95);
-    if (g.z < 0.45) g.x = clamp(g.x, -0.72, 0.72); // the posts
+    if (g.z < 0.45 && !g.diving) g.x = clamp(g.x, -0.72, 0.72); // the posts
     if (Math.hypot(g.x - px, g.z - pz) / dt > 0.7) {
       const c = Math.cos(g.yaw), s = Math.sin(g.yaw);
       for (const side of [-0.34, 0.34]) hooks.scratch(px + side * c, pz - side * s, g.x + side * c, g.z - side * s, 0.34);
@@ -182,7 +201,7 @@
     // stay square to the puck
     const seen = S.puck.visible && !S.puck.inNet && S.puck.p.z > -0.2 ? S.puck.p : V(0, 0, 9);
     const caught = S.puck.held && !!S.caughtAt; // a puck in your own glove is nothing to turn to
-    const want = caught ? g.yaw : clamp(Math.atan2(seen.x - g.x, Math.max(seen.z - g.z, 0.7)) * 0.8, -1.0, 1.0);
+    const want = caught || g.diving ? g.yaw : clamp(Math.atan2(seen.x - g.x, Math.max(seen.z - g.z, 0.7)) * 0.8, -1.0, 1.0);
     g.yaw += clamp(want - g.yaw, -4.5 * dt, 4.5 * dt);
 
     // hands: the hand on the side you point at goes there, the other stays ready
@@ -206,9 +225,12 @@
     }
     // caught: flash the leather, puck and all, up where you can see it
     g.catchT = S.puck.held && S.caughtAt ? (g.catchT || 0) + dt : 0;
-    if (g.catchT > 0.22) { gT = V(0.30, lerp(1.18, 0.98, b), 0.50); flip = 0; crouch = 0; lean = 0; }
+    if (g.catchT > 0.06) { gT = V(0.28, lerp(1.20, 1.00, b), 0.52); flip = 0; crouch = 0; lean = 0; }
     const ease = (name, want, rate) => { g[name] = (g[name] || 0) + clamp(want - (g[name] || 0), -rate * dt, rate * dt); };
-    ease('crouch', crouch, 7); ease('flip', flip, 10); ease('ext', ext * g.b, 8); ease('show', g.catchT > 0.22 ? 1 : 0, 6);
+    ease('crouch', crouch, 7); ease('flip', flip, 10); ease('ext', ext * g.b, 8); ease('show', g.catchT > 0.06 ? 1 : 0, 7);
+    // the glove snaps shut on a catch, then opens a little to show the puck
+    const shut = g.catchT > 0 ? (g.catchT < 0.85 ? 1 : 0.30) : 0;
+    ease('close', shut, shut > (g.close || 0) ? 16 : 3);
     moveToward(g.glove, gT, tune.gloveSpeed, dt, g.gloveVel);
     moveToward(g.block, bT, tune.blockerSpeed, dt, g.blockVel);
     g.leanNow = (g.leanNow || 0) + clamp(lean - (g.leanNow || 0), -7 * dt, 7 * dt);
@@ -216,7 +238,15 @@
     const inv = goalieMatrix(S).invert();
     const look = seen.clone().applyMatrix4(inv);
     const vxLocal = (g.vx * Math.cos(g.yaw) - g.vz * Math.sin(g.yaw)) * S.mirror;
-    g.pose = BluePose.goalie({ b: g.b, pd: g.pd, poke: g.poke, glove: g.glove, block: g.block, look, leanX: g.leanNow, crouch: g.crouch, flip: g.flip, ext: g.ext, show: g.show, push: clamp(-vxLocal / 2, -1, 1) }, window.MODEL_BODY);
+    g.pose = BluePose.goalie({ b: g.b, pd: g.pd, poke: g.poke, glove: g.glove, block: g.block, look, leanX: g.leanNow, crouch: g.crouch, flip: g.flip, ext: g.ext, show: g.show, close: g.close, dive: g.dive, diveSide: (g.diveDir || 1) * S.mirror, diveH: g.diveH, push: clamp(-vxLocal / 2, -1, 1) }, window.MODEL_BODY);
+  }
+
+  function diveMarks(S, hooks) {
+    const g = S.goalie;
+    for (let i = 0; i < 9; i++) {
+      const z = g.z - 0.14 + i * 0.035;
+      hooks.scratch(g.x - g.diveDir * (0.9 - i * 0.03), z, g.x + g.diveDir * (0.3 + i * 0.05), z + 0.04, 0.5);
+    }
   }
 
   function butterflyMarks(S, hooks) {
@@ -379,14 +409,14 @@
 
     // the catching glove: the pocket and trap swallow the puck
     const cm = nodes.g_catcher, q = p.clone().applyMatrix4(cm.clone().invert());
-    const rx = q.x / 0.190, ry = (q.y - 0.215) / 0.215, rz = (q.z - 0.025) / 0.105;
-    if (rx * rx + ry * ry + rz * rz < 1 && q.z > -0.055) {
+    const rx = q.x / 0.190, ry = (q.y - 0.215) / 0.215, rz = (q.z + 0.015) / 0.125;
+    if (rx * rx + ry * ry + rz * rz < 1 && q.z > -0.115) {
       const speed = v.length(), edge = Math.hypot(rx, ry);
       const qv = v.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(cm).transpose());
       if (qv.z < 2) {
         if (edge < 0.78 || speed < 17) {
           S.puck.held = true; S.puck.live = false;
-          S.caughtAt = q.clone(); S.caughtAt.z = 0.035;
+          S.caughtAt = V(q.x * 0.3, clamp(q.y, 0.16, 0.26), -0.052); // it settles into the pocket
           return 'catch';
         }
         hit = 'bobble'; v.multiplyScalar(0.16); v.y = Math.min(v.y, 0.4); v.z = Math.abs(v.z) * 0.5 + 0.8;
@@ -700,6 +730,7 @@
       }
       input.aim = S.demo.aim;
       input.down = S.demo.low;
+      if (S.demo.aim && !g.diving && Math.abs(S.demo.aim.x) > 0.78 && S.shot.t < 0.4) input.dive = Math.sign(S.demo.aim.x) * S.mirror;
       input.mx = S.demo.slide || 0;
     } else { S.demo.aim = null; S.demo.low = false; S.demo.slide = 0; }
     if (S.phase === 'after' && S.demo.low && S.phaseT > 0.7) input.down = true;
