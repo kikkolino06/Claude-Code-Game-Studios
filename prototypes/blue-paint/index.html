@@ -1,0 +1,415 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Does stopping a puck through the mask feel tense and fair? -->
+<!-- Date: 2026-12-29 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Paint</title>
+<meta name="claude:search" content="Blue Paint is a 3D ice hockey goalie simulator played in the browser. You make saves through your goalie mask or from behind the net, moving the catching glove and blocker with the mouse and dropping into the butterfly. It has match, endless, shootout and training modes, a skeleton X-ray view and a gear room.">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; user-select: none; }
+  #stage { position: relative; margin: 0 auto; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="three"></canvas><canvas id="game"></canvas></div>
+<script src="config.js"></script>
+<script src="vendor/three.js"></script>
+<script src="assets/models.js"></script>
+<script src="src/pose.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/world.js"></script>
+<script src="src/game.js"></script>
+<script src="src/ui.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const W = 1280, H = 720;        // logical size of the flat layer
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+seed = Number(params.get('seed')) || CONFIG.seed;
+const events = []; // window.game.events: every sound the game made, with its time
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game'), three = document.getElementById('three'), stage = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+BlueUI.init(ctx);
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H), dpr = Math.min(devicePixelRatio || 1, 2);
+  const cssW = Math.round(W * k), cssH = Math.round(H * k);
+  stage.style.width = cssW + 'px'; stage.style.height = cssH + 'px';
+  stage.style.marginTop = Math.max(0, Math.floor((innerHeight - cssH) / 2)) + 'px';
+  for (const c of [canvas, three]) { c.style.width = cssW + 'px'; c.style.height = cssH + 'px'; }
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(k * dpr, 0, 0, k * dpr, 0, 0);
+  if (BlueWorld.renderer) BlueWorld.resize(cssW, cssH, Math.min(dpr, 1.6));
+}
+addEventListener('resize', fit);
+
+// ---- Input: keys by position (event.code), OS key repeat ignored ------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code); // true for one step after the key goes down
+const mouse = { x: W / 2, y: H * 0.45, moved: false, left: false, right: false, clicked: false, drag: 0 };
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+function toLogical(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+canvas.addEventListener('pointermove', e => {
+  const [x, y] = toLogical(e);
+  if (mouse.left) mouse.drag += x - mouse.x;
+  mouse.x = x; mouse.y = y; mouse.moved = true; mouse.hover = true;
+});
+canvas.addEventListener('pointerdown', e => {
+  startAudio();
+  [mouse.x, mouse.y] = toLogical(e);
+  if (e.button === 2) mouse.right = true; else { mouse.left = true; mouse.clicked = true; }
+  canvas.setPointerCapture(e.pointerId);
+});
+addEventListener('pointerup', e => { if (e.button === 2) mouse.right = false; else mouse.left = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => { down.clear(); mouse.left = mouse.right = false; });
+
+// ---- Audio: started on first input, mute on M --------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); // a check may inject one
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out };
+    if (ac.createBufferSource) audio.bed = BlueAudio.crowd(ac, out);
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted)); // the tweak panel (an add-on), when added, moved a value: the volume follows
+function sound(name, k = 1, delay = 0) {
+  events.push({ t: simTime + delay, s: name, k });
+  if (events.length > 4000) events.splice(0, 1000);
+  if (audio && !muted) BlueAudio.play(name, audio.ac, audio.out, audio.ac.currentTime + delay, k);
+}
+
+// ---- The game's own state ----------------------------------------------------------------
+let scene, simTime = 0;
+let settings = { mode: 'match', shots: 30, hand: 'left', speed: 'nhl', drill: { type: 'any', spot: 'any', height: 'any' } };
+try { const saved = JSON.parse(localStorage.getItem('blue-paint') || 'null'); if (saved) settings = Object.assign(settings, saved); } catch (e) { /* no storage */ }
+for (const k of ['mode', 'hand', 'speed']) if (params.get(k)) settings[k] = params.get(k);
+if (params.get('shots')) settings.shots = Number(params.get('shots'));
+// cam=broadcast is a side camera used by tools/record_clips.js for the clips
+const view = { first: params.get('view') !== 'net', xray: params.get('xray') === '1', yaw: 0, pitch: -0.2, broadcast: params.get('cam') === 'broadcast' };
+let game = null, menuSel = 0, demo = false, menuT = 0;
+const gearView = { sel: 0, angle: 0.35, layer: 'full' };
+let state = { t: 0, score: 0, gained: '' };
+
+const hooks = {
+  sound: (name, k) => sound(name, k),
+  later: (name, delay) => sound(name, 1, delay),
+  goal: () => BlueWorld.goalLight(1.5),
+  net: (p, s) => { BlueWorld.rippleNet(p, s); sound('net'); },
+  scratch: (a, b, c, d, e) => BlueWorld.scratch(a, b, c, d, e),
+  clearIce: () => BlueWorld.clearScratches(),
+  target: p => BlueWorld.target(p),
+  done: () => { state.gained = `Save percentage ${(game.S.saves / Math.max(1, game.S.faced)).toFixed(3)}`; if (demo) startPlay(true); else scene = 'results'; },
+};
+
+function save() { try { localStorage.setItem('blue-paint', JSON.stringify(settings)); } catch (e) { /* no storage */ } }
+function startPlay(asDemo) {
+  demo = asDemo;
+  if (!asDemo) save();
+  BlueWorld.clearScratches();
+  const s = JSON.parse(JSON.stringify(settings));
+  if (asDemo && s.mode === 'training') s.mode = 'match';
+  game = BlueGame.create(s, hooks);
+  state = game.S;
+  view.yaw = 0; view.pitch = -0.2;
+  scene = 'play';
+}
+function toMenu() { BlueWorld.goalLight(0); demo = false; game = null; state = { t: 0, score: 0, gained: '' }; menuSel = BlueUI.rows(settings).findIndex(r => r.button === 'play'); BlueWorld.target(null); BlueWorld.clearScratches(); scene = 'title'; }
+
+// ---- From keys and mouse to the goalie ----------------------------------------------------
+function humanInput() {
+  const k = c => down.has(c) || hit.has(c);
+  let aim = null;
+  if (mouse.moved) {
+    const ndcX = Math.max(-1, Math.min(1, (mouse.x / W - 0.5) * 2.4)), up = Math.max(0, Math.min(1, (0.88 - mouse.y / H) / 0.72));
+    aim = { x: -ndcX * tune.aimReach * game.S.mirror, y: 0.04 + up * 1.66 };
+  }
+  return {
+    mx: (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0),
+    mz: (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0),
+    sprint: k('ShiftLeft') || k('ShiftRight'),
+    down: k('Space') || k('KeyC'),
+    paddle: mouse.right || k('KeyF'),
+    poke: mouse.clicked || pressed('KeyE'),
+    aim,
+  };
+}
+
+// ---- Cameras -----------------------------------------------------------------------------
+const tmpV = () => new THREE.Vector3();
+function maskCamera(dt) {
+  const S = game.S, g = S.goalie, M = BlueGame.goalieMatrix(S);
+  const eye = g.pose.points.eye.clone().applyMatrix4(M);
+  let look;
+  const caught = S.puck.held && !!S.caughtAt;
+  if (caught) look = g.pose.points.glovePocket.clone().applyMatrix4(M); // admire the catch
+  else if (S.puck.visible && !S.puck.inNet && S.puck.p.z > 0.55) look = S.puck.p.clone();
+  else if (S.puck.inNet) look = tmpV().set(S.puck.p.x, 0.3, 1.5);
+  else look = tmpV().set(S.shooter.x, 0.9, S.shooter.visible ? S.shooter.z : 8);
+  const d = look.sub(eye);
+  let yaw = Math.atan2(d.x, d.z), pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+  yaw = Math.max(g.yaw - 0.75, Math.min(g.yaw + 0.75, yaw * (caught ? 0.7 : 0.9)));
+  pitch = Math.max(-0.66, Math.min(-0.08, pitch * 0.75 - 0.21));
+  const k = 1 - Math.exp(-9 * dt);
+  view.yaw += (yaw - view.yaw) * k; view.pitch += (pitch - view.pitch) * k;
+  const fwd = tmpV().set(Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), Math.cos(view.yaw) * Math.cos(view.pitch));
+  const pos = eye.clone().addScaledVector(tmpV().set(Math.sin(g.yaw), 0, Math.cos(g.yaw)), -0.27);
+  pos.y += 0.07;
+  BlueWorld.setCamera(pos, pos.clone().add(fwd), tune.maskFov);
+}
+function broadcastCamera() {
+  const g = game.S.goalie;
+  BlueWorld.setCamera(tmpV().set(2.55, 1.35, g.z + 2.7), tmpV().set(g.x * 0.5 - 0.1, 0.74, g.z + 0.05), 40);
+}
+function netCamera() {
+  const S = game.S, g = S.goalie;
+  const px = Math.max(-3, Math.min(3, S.puck.p.x));
+  BlueWorld.setCamera(tmpV().set(g.x * 0.35, 3.05, -2.55), tmpV().set(g.x * 0.25 + px * 0.12, 0.30, 3.2), 54);
+}
+
+// ---- Putting the simulation on screen -----------------------------------------------------
+let lastDraw = 0;
+function drawWorld() {
+  const S = game.S, now = simTime, dt = Math.max(0, Math.min(0.1, now - lastDraw));
+  lastDraw = now;
+  const w = BlueWorld;
+  w.goalie.group.visible = true;
+  w.apply(w.goalie, S.goalie.pose.nodes);
+  w.place(w.goalie, S.goalie.x, S.goalie.z, S.goalie.yaw, S.mirror);
+  w.layers(w.goalie, view.xray ? 'xray' : 'game', view.first && !view.broadcast);
+  for (const [rig, sk] of [[w.shooter, S.shooter], [w.crasher, S.crasher]]) {
+    rig.group.visible = sk.visible && !!sk.pose;
+    if (!rig.group.visible) continue;
+    w.apply(rig, sk.pose.nodes);
+    w.place(rig, sk.x, sk.z, sk.yaw, sk.hand);
+  }
+  w.setPuck(S.puck.p, S.puck.visible);
+  w.trail(S.puck.p, scene === 'play' && S.puck.live && !S.puck.inNet ? S.puck.v : null);
+  w.update(dt);
+  if (view.broadcast) broadcastCamera(); else if (view.first) maskCamera(Math.max(dt, STEP)); else netCamera();
+  w.netMaterial.opacity = view.first && !view.broadcast ? 0.5 : 0.28;
+  w.cage(view.first && !view.broadcast, tune.maskFov);
+  w.render();
+}
+
+// the goalie standing for the menu and the gear room
+function showcase(layer, x, z, facing) {
+  const w = BlueWorld, V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const pose = BluePose.goalie({ b: 0, tall: 1, glove: V(0.43, 0.93, 0.24), block: V(-0.38, 1.12, 0.36), look: V(0, 1.45, 6) }, window.MODEL_BODY);
+  w.goalie.group.visible = true;
+  w.apply(w.goalie, pose.nodes);
+  w.place(w.goalie, x, z, facing, settings.hand === 'right' ? -1 : 1);
+  w.layers(w.goalie, layer, false);
+  w.shooter.group.visible = w.crasher.group.visible = false;
+  w.trail(null, null);
+  w.cage(false, 60);
+  w.target(null);
+}
+
+function idle(dt) { if (BlueWorld.ready) BlueWorld.update(dt); }
+function loadingScreen() { ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, W, H); BlueUI.text('Loading the rink…', W * 0.72, H / 2, 28, '#f4f7fb', 'center'); }
+
+// ---- Scenes -------------------------------------------------------------------------------
+const scenes = {
+  title: {
+    update(dt) {
+      menuT += dt; idle(dt);
+      const list = BlueUI.rows(settings);
+      menuSel = Math.max(0, Math.min(list.length - 1, menuSel));
+      if (mouse.hover) { const i = BlueUI.menuHover(settings, mouse.x, mouse.y); if (i >= 0) menuSel = i; mouse.hover = false; }
+      let go = null;
+      if (pressed('ArrowUp') || pressed('KeyW')) { menuSel = (menuSel + list.length - 1) % list.length; sound('click'); }
+      if (pressed('ArrowDown') || pressed('KeyS')) { menuSel = (menuSel + 1) % list.length; sound('click'); }
+      const row = list[menuSel], dir = (pressed('ArrowRight') || pressed('KeyD') ? 1 : 0) - (pressed('ArrowLeft') || pressed('KeyA') ? 1 : 0);
+      if (dir && !row.button) { BlueUI.change(settings, row, dir); save(); sound('click'); }
+      if (pressed('Enter') || pressed('Space')) go = row.button || 'play';
+      if (mouse.clicked) { const r = BlueUI.menuClick(settings, mouse.x, mouse.y); if (r === 'changed') { save(); sound('click'); } else if (r) go = r; }
+      if (go === 'play') startPlay(false);
+      else if (go === 'demo') startPlay(true);
+      else if (go === 'gear') { scene = 'gear'; gearView.sel = 0; gearView.angle = 0.35; gearView.layer = 'full'; }
+    },
+    draw() {
+      if (!BlueWorld.ready) { loadingScreen(); BlueUI.menu(settings, menuSel); return; }
+      const w = BlueWorld, a = Math.sin(menuT * 0.25) * 0.22;
+      showcase('game', 0, 2.6, 0);
+      w.setPuck(new THREE.Vector3(0.55, 0.013, 3.4), true);
+      w.setCamera(new THREE.Vector3(Math.sin(a) * 3.9 - 0.4, 1.2, 2.6 + Math.cos(a) * 3.9), new THREE.Vector3(-0.78, 0.94, 2.6), 40);
+      w.render();
+      ctx.clearRect(0, 0, W, H);
+      BlueUI.menu(settings, menuSel);
+    },
+  },
+  play: {
+    update(dt) {
+      if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+      if (pressed('KeyV')) view.first = !view.first;
+      if (pressed('KeyX')) view.xray = !view.xray;
+      if (demo && pressed('Enter')) { toMenu(); return; }
+      const S = game.S;
+      if (S.settings.mode === 'training') {
+        const list = BlueUI.rows(S.settings);
+        for (const [code, key] of [['Digit1', 'type'], ['Digit2', 'spot'], ['Digit3', 'height']]) {
+          if (pressed(code)) { BlueUI.change(S.settings, list.find(r => r.key === key), 1); Object.assign(settings.drill, S.settings.drill); save(); }
+        }
+      }
+      S.input = demo ? game.autoInput() : humanInput();
+      game.step(dt);
+    },
+    draw() {
+      if (!BlueWorld.ready) { loadingScreen(); return; }
+      drawWorld();
+      ctx.clearRect(0, 0, W, H);
+      BlueUI.hud(game, view);
+      if (demo) BlueUI.demoTag(); else if (mouse.moved) BlueUI.cursor(mouse.x, mouse.y);
+    },
+  },
+  pause: {
+    update() {
+      const m = game.S.settings.mode;
+      if (pressed('KeyP') || pressed('Escape')) scene = 'play';
+      else if (pressed('KeyQ')) toMenu();
+      else if (pressed('KeyR') && m !== 'endless' && m !== 'training') startPlay(demo);
+      else if (pressed('KeyE') && (m === 'endless' || m === 'training')) scene = 'results';
+    },
+    draw() { scenes.play.draw(); BlueUI.pause(game); },
+  },
+  results: {
+    update(dt) {
+      idle(dt);
+      if (pressed('Enter')) startPlay(false);
+      else if (pressed('KeyQ') || pressed('Escape')) toMenu();
+    },
+    draw() { if (!BlueWorld.ready) { loadingScreen(); return; } drawWorld(); ctx.clearRect(0, 0, W, H); BlueUI.results(game); },
+  },
+  gear: {
+    update(dt) {
+      idle(dt);
+      const n = BlueUI.parts().length;
+      if (pressed('ArrowUp') || pressed('KeyW')) { gearView.sel = (gearView.sel + n - 1) % n; sound('click'); }
+      if (pressed('ArrowDown') || pressed('KeyS')) { gearView.sel = (gearView.sel + 1) % n; sound('click'); }
+      if (down.has('ArrowLeft') || down.has('KeyA')) gearView.angle -= dt * 1.8;
+      if (down.has('ArrowRight') || down.has('KeyD')) gearView.angle += dt * 1.8;
+      gearView.angle -= mouse.drag * 0.008; mouse.drag = 0;
+      if (mouse.clicked && mouse.x > 894 && mouse.y > 92 && mouse.y < 450) gearView.sel = Math.max(0, Math.min(n - 1, Math.round((mouse.y - 108) / 34)));
+      if (pressed('KeyL')) gearView.layer = { full: 'under', under: 'skeleton', skeleton: 'full' }[gearView.layer];
+      const part = BlueUI.parts()[gearView.sel];
+      if (part.layer === 'armor' && gearView.layer === 'full' && (pressed('ArrowUp') || pressed('ArrowDown') || mouse.clicked)) gearView.layer = 'under';
+      if (pressed('KeyQ') || pressed('Escape')) toMenu();
+    },
+    draw() {
+      if (!BlueWorld.ready) { loadingScreen(); return; }
+      const w = BlueWorld, part = BlueUI.parts()[gearView.sel];
+      const goal = part.nodes.length === 0;
+      showcase(gearView.layer === 'full' ? 'game' : gearView.layer, 0, goal ? 1.4 : 4.2, 0);
+      const z = goal ? 0.6 : 4.2, a = gearView.angle, d = part.d;
+      w.setPuck(new THREE.Vector3(0.35, goal ? 0.9 : 0.013, goal ? 2.4 : 4.9), true);
+      const focusX = (part.side || 0) * (settings.hand === 'right' ? -0.42 : 0.42);
+      const right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(d * 0.17);
+      const target = new THREE.Vector3(focusX, part.y, z).add(right);
+      w.setCamera(new THREE.Vector3(Math.sin(a) * d, part.y + d * 0.12, Math.cos(a) * d).add(new THREE.Vector3(focusX, 0, z)).add(right), target, 42);
+      w.render();
+      ctx.clearRect(0, 0, W, H);
+      BlueUI.gear(gearView.sel, gearView.layer);
+    },
+  },
+  figures: {
+    update(dt) { idle(dt); },
+    draw() {
+      if (!BlueWorld.ready) { loadingScreen(); return; }
+      const w = BlueWorld, V = (a, b, c) => new THREE.Vector3(a, b, c);
+      showcase('game', -1.7, 5, 0);
+      const sh = BluePose.shooter({ stride: 0, glide: 0, windup: 0.3, follow: 0, slap: 0, puck: V(-0.55, 0.013, 0.6) }, window.MODEL_BODY);
+      w.shooter.group.visible = true; w.apply(w.shooter, sh.nodes); w.place(w.shooter, 0.55, 5, 0, 1);
+      w.setPuck(V(2.05, 0.6, 5.2), true);
+      w.setCamera(V(0.1, 1.5, 10.2), V(0.1, 0.85, 4.2), 38);
+      w.render();
+      ctx.clearRect(0, 0, W, H);
+      const label = (s, v) => { const p = w.project(v); BlueUI.panel(p.x * W - 80, p.y * H + 8, 160, 34); BlueUI.text(s, p.x * W, p.y * H + 26, 18, '#f4f7fb', 'center'); };
+      label('Goalie (you)', V(-1.7, 0, 5.4)); label('Shooter', V(0.55, 0, 5.4)); label('Puck', V(2.05, 0.35, 5.2));
+      BlueUI.text('the goal stands behind them', W / 2, 40, 18, '#f4f7fb', 'center');
+    },
+  },
+};
+
+function enter(name) {
+  if (name === 'play') startPlay(params.get('demo') === '1');
+  else if (name === 'figures' || name === 'gear') scene = name;
+}
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  simTime += STEP;
+  scenes[scene].update(STEP);
+  hit.clear(); mouse.clicked = false;
+}
+let last, acc = 0;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now; // a stall never fast-forwards the game
+  let n = 0;
+  while (acc >= STEP && n < 15) { step(); acc -= STEP; n++; }
+  drawFrame();
+}
+function drawFrame() { scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+// A headless browser on a time budget runs timers but almost no animation frames: a timer
+// ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  get ready() { return BlueWorld.ready; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) drawFrame();
+  },
+  view,
+};
+
+scene = 'title';
+fit();
+last = clock.now();
+// the menu and the game run at once; the 3D joins when the models are read
+BlueWorld.init(three, CHEAP, () => {
+  fit();
+  if (params.get('manual') === '1') drawFrame();
+}, err => { console.error(err); });
+toMenu();
+if (params.get('scene')) enter(params.get('scene'));
+if (params.get('manual') !== '1') { requestAnimationFrame(frame); setInterval(timer, 50); }
+else drawFrame();
+</script>
+</body>
+</html>

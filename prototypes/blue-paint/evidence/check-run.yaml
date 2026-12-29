@@ -1,0 +1,146 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-29 01:04:17"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: a realistic arena under bright lights and a goalie with real human proportions in layered, strapped, stitched gear *(inferred (strong))*; the look of their picture: dark slate jersey, black gear with gold and cream claw stripes, cream pinstriped paddle, dark painted mask, a bulky upright build; our own crest in place of league and maker logos; white ice, red posts, shooters in dark red *(guessed)*. Signature: your cage bars frame the view and your slides scratch the ice *(guessed)*. Every figure drawn, never emoji or plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/nearest-game.txt"
+    item: "References: Puck (physics-driven hockey, here from the crease), NHL 27 (the level of realism). Neither is copied."
+  - id: L3
+    result: pass
+    evidence: "evidence/net.png"
+    item: "View: 3D · Camera: through the mask, switchable to behind the net."
+  - id: F1
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Full 3D goalie with mask and cage, neck guard, chest and arm protector, jersey, pants, catching glove, blocker, stick, leg pads, knee guards, socks and skates, sized from the NHL rulebook"
+  - id: F2
+    result: pass
+    evidence: "evidence/net.png"
+    item: "Views through the mask and from behind the net"
+  - id: F3
+    result: pass
+    evidence: "src/game.js"
+    item: "Glove, blocker, stick, crease movement and butterfly that respond at once; catch left or right"
+  - id: F4
+    result: pass
+    evidence: "evidence/xray.png"
+    item: "Skeleton X-ray under the gear"
+  - id: F5
+    result: pass
+    evidence: "src/game.js"
+    item: "Wrist shots, slap shots and dekes at real puck speeds, with rebounds"
+  - id: F6
+    result: pass
+    evidence: "src/ui.js"
+    item: "Modes: match (10, 30 or 50 shots), endless, shootout, training"
+  - id: F7
+    result: pass
+    evidence: "src/audio.js"
+    item: "Scoreboard, results and sounds for pads, glove, post and goal horn"
+  - id: S1
+    result: pass
+    evidence: "src/game.js"
+    item: "saving · in the slice *(guessed)*"
+  - id: S2
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "full 3D body · in the slice *(guessed)*"
+  - id: S3
+    result: pass
+    evidence: "evidence/xray.png"
+    item: "exoskeleton · in the slice *(guessed)*"
+  - id: S4
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "every part of the gear · in the slice *(guessed)*"
+  - id: S5
+    result: pass
+    evidence: "src/ui.js"
+    item: "game modes: shootout and training · in the slice *(guessed)*"
+  - id: M1
+    result: pass
+    evidence: "src/ui.js"
+    item: "From the menu you pick a mode and your catching hand."
+  - id: M2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "You stand in the crease looking through the cage."
+  - id: M3
+    result: pass
+    evidence: "src/game.js"
+    item: "A slow shot comes to your glove side; you move the mouse and catch it."
+  - id: M4
+    result: pass
+    evidence: "src/game.js"
+    item: "The next goes to your blocker."
+  - id: M5
+    result: pass
+    evidence: "src/game.js"
+    item: "A low one makes you drop with Space."
+  - id: M6
+    result: pass
+    evidence: "src/game.js"
+    item: "Then the shooter skates across, you slide to stay square and rob a quick wrist shot."
+  - id: M7
+    result: pass
+    evidence: "src/game.js"
+    item: "*(guessed)*"
+  - id: C1
+    result: pass
+    evidence: "src/game.js"
+    item: "Period 1 has shots you can read."
+  - id: C2
+    result: pass
+    evidence: "src/game.js"
+    item: "Around shot 8 the top corners get hard, and later periods add faster releases, dekes and rebounds."
+  - id: C3
+    result: pass
+    evidence: "src/game.js"
+    item: "A goal only lowers your save percentage; you are never pulled."
+  - id: C4
+    result: pass
+    evidence: "src/game.js"
+    item: "*(provisional)*"
+measures:
+  - id: step-time
+    value: 0.100
+    unit: ms
+    by: browser
+    detail: "mean 0.001 ms, slowest 0.100 ms, 370 steps"
+not_assessed:
+  - what: "responds"
+    why: "no key reached the play scene: start --keys with what leaves the title"

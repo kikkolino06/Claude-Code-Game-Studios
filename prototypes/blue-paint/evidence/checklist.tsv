@@ -1,0 +1,26 @@
+L1	pass	evidence/play.png	Arena, dark kit, red posts and shooters, cage frame and ice marks are drawn; the scratches are src/world.js scratch
+L2	pass	evidence/nearest-game.txt	Original names, art and crest; no league or maker marks
+L3	pass	evidence/net.png	3D, mask view by default, V switches to behind the net
+F1	pass	evidence/figures.png	All gear parts are modelled; sizes in assets/measurements.json
+F2	pass	evidence/net.png	Both views
+F3	pass	src/game.js	updateGoalie: hands, movement, butterfly; catch left or right from the menu
+F4	pass	evidence/xray.png	X toggles the skeleton
+F5	pass	src/game.js	release(): wrist, snap, slap, backhand, deke; real speeds on the NHL setting, which is the default
+F6	pass	src/ui.js	Menu rows for the four modes and 10, 30 or 50 shots
+F7	pass	src/audio.js	Scoreboard and results in src/ui.js; sounds synthesised; not listened to by a person
+S1	pass	src/game.js	hitGoalie and finish
+S2	pass	evidence/figures.png	Full body
+S3	pass	evidence/xray.png	Skeleton under the gear
+S4	pass	evidence/figures.png	Every listed part
+S5	pass	src/ui.js	Shootout and training
+M1	pass	src/ui.js	Menu rows: mode and glove hand
+M2	pass	evidence/play.png	Mask view
+M3	pass	src/game.js	WARMUP shot 1, glove side, at 40 percent of real speed
+M4	pass	src/game.js	WARMUP shot 2, blocker side
+M5	pass	src/game.js	WARMUP shot 3, five hole, coach line says Space
+M6	pass	src/game.js	WARMUP shot 4, the skater crosses then shoots
+M7	pass	src/game.js	A marker on the brief line, nothing to build
+C1	pass	src/game.js	chooseTarget weights easy zones early; the shooter looks where the shot goes
+C2	pass	src/game.js	Zone weights and shot types ramp with progress
+C3	pass	src/game.js	No pulling; finish() only changes the counts
+C4	pass	src/game.js	A marker on the brief line, nothing to build

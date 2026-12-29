@@ -1,0 +1,8 @@
+3D	three.js scene with a Blender-built goalie, shooter, net and puck	evidence/play.png
+3d	full 3D body, arms and legs posed with two-bone IK	evidence/play.png
+through the mask	default camera sits behind the cage, with cage bars framing the view	evidence/play.png
+behind the net	V switches to a camera above and behind the goal	evidence/net.png
+the game puck	physics puck that rebounds off each piece of gear, mouse-placed hands	evidence/play.png
+like the game puck	physics puck that rebounds off each piece of gear, mouse-placed hands	evidence/play.png
+NHL 27	arena realism and the gear look of their picture, with no league or maker marks	evidence/figures.png
+exoskeleton	X toggles the X-ray skeleton under the gear	evidence/xray.png
