@@ -156,11 +156,12 @@
       g.diving = true; g.diveT = 0; g.landed = false; g.diveDir = input.dive;
       g.diveReach = Math.max(Math.abs(g.x), 0.45); // you end up at the post, not past it
       g.diveH = input.aim ? clamp(input.aim.y, 0.1, 1.3) : 0.45;
+      g.diveX = input.aim ? Math.abs(input.aim.x) : 1.05;
       hooks.sound('scrape', 1.5);
     }
     if (g.diving) {
       g.diveT += dt;
-      if (g.diveT < 0.14 && input.aim) g.diveH = clamp(input.aim.y, 0.1, 1.3);
+      if (g.diveT < 0.14 && input.aim) { g.diveH = clamp(input.aim.y, 0.1, 1.3); g.diveX = Math.abs(input.aim.x); }
       g.dive = g.diveT < 0.20 ? smooth(0, 0.20, g.diveT) : 1 - smooth(0.72, tune.diveTime, g.diveT);
       if (!g.landed && g.diveT > 0.22) { g.landed = true; hooks.sound('body'); diveMarks(S, hooks); }
       if (g.diveT >= tune.diveTime) { g.diving = false; g.dive = 0; g.diveCd = 0.12; }
@@ -238,7 +239,7 @@
     const inv = goalieMatrix(S).invert();
     const look = seen.clone().applyMatrix4(inv);
     const vxLocal = (g.vx * Math.cos(g.yaw) - g.vz * Math.sin(g.yaw)) * S.mirror;
-    g.pose = BluePose.goalie({ b: g.b, pd: g.pd, poke: g.poke, glove: g.glove, block: g.block, look, leanX: g.leanNow, crouch: g.crouch, flip: g.flip, ext: g.ext, show: g.show, close: g.close, dive: g.dive, diveSide: (g.diveDir || 1) * S.mirror, diveH: g.diveH, push: clamp(-vxLocal / 2, -1, 1) }, window.MODEL_BODY);
+    g.pose = BluePose.goalie({ b: g.b, pd: g.pd, poke: g.poke, glove: g.glove, block: g.block, look, leanX: g.leanNow, crouch: g.crouch, flip: g.flip, ext: g.ext, show: g.show, close: g.close, dive: g.dive, diveSide: (g.diveDir || 1) * S.mirror, diveH: g.diveH, diveX: g.diveX, push: clamp(-vxLocal / 2, -1, 1) }, window.MODEL_BODY);
   }
 
   function diveMarks(S, hooks) {
@@ -358,6 +359,7 @@
     v.y += 0.5 * G * flight;
     Object.assign(S.puck, { live: true, held: false, visible: true, inNet: false });
     S.puck.p.copy(from); S.puck.v.copy(v);
+    S.dived = S.goalie.diving;
     S.shot = { type, mph, zone: zone.name, t: 0, touched: null, touchT: 0, slowT: 0, rebound: !!rebound, spot: plan.spot, flight };
     S.phase = 'flight';
     sk.follow = 0.01;
@@ -557,7 +559,7 @@
     }
     const z = S.byZone[shot.zone] || (S.byZone[shot.zone] = [0, 0]);
     if (kind !== 'miss') { z[kind === 'save' ? 0 : 1]++; }
-    S.log.push({ n: S.faced, type: shot.type, mph: Math.round(shot.mph), zone: shot.zone, result: kind, part: part || shot.touched || '' });
+    S.log.push({ n: S.faced, dived: !!(S.goalie.diving || S.goalie.dive > 0), t: +S.t.toFixed(2), type: shot.type, mph: Math.round(shot.mph), zone: shot.zone, result: kind, part: part || shot.touched || '' });
     if (primary && kind !== 'miss') S.attempts++;
     if (!primary && shot.countsAttempt) S.attempts++;
     S.score = S.saves;
@@ -730,7 +732,7 @@
       }
       input.aim = S.demo.aim;
       input.down = S.demo.low;
-      if (S.demo.aim && !g.diving && Math.abs(S.demo.aim.x) > 0.78 && S.shot.t < 0.4) input.dive = Math.sign(S.demo.aim.x) * S.mirror;
+      if (S.demo.aim && !g.diving && Math.abs(S.demo.aim.x) > (S.settings.showboat ? 0.52 : 0.78) && S.shot.t < 0.5) input.dive = Math.sign(S.demo.aim.x) * S.mirror;
       input.mx = S.demo.slide || 0;
     } else { S.demo.aim = null; S.demo.low = false; S.demo.slide = 0; }
     if (S.phase === 'after' && S.demo.low && S.phaseT > 0.7) input.down = true;

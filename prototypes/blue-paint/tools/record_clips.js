@@ -21,10 +21,10 @@ const FPS = 24;
 const LOOK = '&graphics=high';
 
 // seconds: length; query: how the game starts; script: [second or condition, key]
-const flying = n => `window.game.state.phase === 'flight' && window.game.state.attempts === ${n} && window.game.state.shot.t > 0.02`;
 const CLIPS = [
   { name: '1-through-the-mask', seconds: 16, query: 'scene=play&demo=1&mode=match&speed=nhl&hand=left&seed=SEED_MASK' },
-  { name: '2-diving-saves', seconds: 11, query: 'scene=play&demo=1&mode=match&speed=pro&hand=left&view=net&seed=SEED_MASK', script: [[flying(0), 'KeyQ'], [flying(1), 'KeyE']] },
+  // a take with two diving catches: showboat makes the demo goalie dive more readily
+  { name: '2-diving-saves', seconds: 21, query: 'scene=play&demo=1&mode=match&speed=pro&hand=left&view=net&showboat=1&seed=35' },
   { name: '3-side-view-and-skeleton', seconds: 12, query: 'scene=play&demo=1&mode=match&speed=pro&hand=left&cam=broadcast&seed=SEED_MASK', script: [[6.5, 'KeyX']] },
 ];
 

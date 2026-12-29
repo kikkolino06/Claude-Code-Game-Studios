@@ -111,6 +111,7 @@ let settings = { mode: 'match', shots: 30, hand: 'left', speed: 'nhl', graphics:
 try { const saved = JSON.parse(localStorage.getItem('blue-paint') || 'null'); if (saved) settings = Object.assign(settings, saved); } catch (e) { /* no storage */ }
 for (const k of ['mode', 'hand', 'speed', 'graphics']) if (params.get(k)) settings[k] = params.get(k);
 if (params.get('shots')) settings.shots = Number(params.get('shots'));
+if (params.get('showboat')) settings.showboat = true; // the demo goalie dives more; used by the clips
 // cam=broadcast is a side camera used by tools/record_clips.js for the clips
 const view = { first: params.get('view') !== 'net', xray: params.get('xray') === '1', yaw: 0, pitch: -0.2, broadcast: params.get('cam') === 'broadcast' };
 let game = null, menuSel = 0, demo = false, menuT = 0;

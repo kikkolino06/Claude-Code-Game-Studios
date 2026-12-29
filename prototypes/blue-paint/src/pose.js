@@ -85,7 +85,7 @@
     const block = vlerp(p.block, V(-0.40, 0.135, 0.52), pd);
     block.z += poke * 0.28;
     if (d > 0) { // the hand on the side you dive to reaches; the other trails across
-      const lead = V(ds * 0.90, aimH, 0.36), trail = V(ds * 0.22, lerp(0.16, 0.50, hi), 0.54);
+      const lead = V(ds * clamp((p.diveX || 1.05) - 0.16, 0.42, 0.90), aimH, 0.36), trail = V(ds * 0.22, lerp(0.16, 0.50, hi), 0.54);
       glove.lerp(ds > 0 ? lead : trail, d); block.lerp(ds > 0 ? trail : lead, d);
     }
     const sw = body.shoulderWidth / 2 - 0.012;
