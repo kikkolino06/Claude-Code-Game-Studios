@@ -35,6 +35,7 @@ const poses = {
   stance: { b: 0, glove: V(0.50, 0.98, 0.34), block: V(-0.46, 0.86, 0.36), look: V(0.3, 0.3, 6) },
   butterfly: { b: 1, glove: V(0.56, 0.80, 0.36), block: V(-0.50, 0.62, 0.38), look: V(0, 0.1, 5) },
   showcase: { b: 0, tall: 1, glove: V(0.43, 0.93, 0.24), block: V(-0.38, 1.12, 0.36), look: V(0, 1.4, 6) },
+  dive: { b: 0, dive: 1, diveSide: 1, diveH: 0.75, glove: V(0.50, 1.0, 0.5), block: V(-0.45, 0.9, 0.5), look: V(1.4, 0.8, 1.4) },
   glovesave: { b: 0.75, glove: V(0.72, 1.20, 0.36), block: V(-0.44, 0.64, 0.38), look: V(0.9, 1.3, 1.5), leanX: 0.8 },
 };
 const out = {};
@@ -167,3 +168,4 @@ shoot("goalie-exoskeleton", "stance", (0.9, -3.6, 1.35), (0, 0, 0.80), 62, lambd
 shoot("goalie-mask", "stance", (0.42, -1.35, 1.62), (0, -0.28, 1.50), 85, full, (900, 900))
 shoot("goalie-back", "stance", (-1.3, 3.4, 1.5), (0, 0, 0.82), 62, full)
 shoot("goalie-your-look", "showcase", (0.05, -4.0, 0.95), (0, 0, 0.93), 66, full, (880, 1130), sky=(0.012, 0.115, 0.165, 1))
+shoot("goalie-dive", "dive", (-0.7, -4.3, 1.25), (0.35, 0, 0.55), 52, full, (1200, 850))

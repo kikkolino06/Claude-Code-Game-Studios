@@ -16,14 +16,16 @@ const path = require('path');
 const GAME = path.resolve(__dirname, '..', 'index.html');
 const OUT = path.resolve(process.argv[2] || 'clips');
 const ONLY = process.argv.slice(3);
-const FPS = 30;
+const FPS = 24;
+// the clips draw at High (no ambient occlusion): this machine has no graphics card
+const LOOK = '&graphics=high';
 
-// seconds: length; query: how the game starts; script: key presses at given seconds
+// seconds: length; query: how the game starts; script: [second or condition, key]
+const flying = n => `window.game.state.phase === 'flight' && window.game.state.attempts === ${n} && window.game.state.shot.t > 0.02`;
 const CLIPS = [
-  { name: '1-through-the-mask', seconds: 24, query: 'scene=play&demo=1&mode=match&speed=nhl&hand=left&seed=SEED_MASK' },
-  { name: '2-behind-the-net', seconds: 18, query: 'scene=play&demo=1&mode=shootout&speed=pro&hand=left&view=net&seed=5' },
-  { name: '3-skeleton-and-side-view', seconds: 16, query: 'scene=play&demo=1&mode=match&speed=pro&hand=left&cam=broadcast&seed=SEED_MASK', script: [[6.5, 'KeyX']] },
-  { name: '4-gear-room', seconds: 14, query: 'scene=gear', script: [[2.5, 'ArrowDown'], [4.0, 'ArrowDown'], [5.5, 'ArrowDown'], [7.0, 'ArrowDown'], [8.5, 'ArrowDown'], [10.0, 'KeyL'], [12.0, 'KeyL']], turn: true },
+  { name: '1-through-the-mask', seconds: 16, query: 'scene=play&demo=1&mode=match&speed=nhl&hand=left&seed=SEED_MASK' },
+  { name: '2-diving-saves', seconds: 11, query: 'scene=play&demo=1&mode=match&speed=pro&hand=left&view=net&seed=SEED_MASK', script: [[flying(0), 'KeyQ'], [flying(1), 'KeyE']] },
+  { name: '3-side-view-and-skeleton', seconds: 12, query: 'scene=play&demo=1&mode=match&speed=pro&hand=left&cam=broadcast&seed=SEED_MASK', script: [[6.5, 'KeyX']] },
 ];
 
 (async () => {
@@ -32,7 +34,7 @@ const CLIPS = [
   const open = async query => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     page.on('pageerror', e => console.log('PAGEERROR', e.message));
-    await page.goto('file://' + GAME + '?manual=1&' + query);
+    await page.goto('file://' + GAME + '?manual=1&' + query + LOOK);
     await page.waitForFunction('window.game && window.game.ready', null, { timeout: 120000 });
     return page;
   };
@@ -56,25 +58,25 @@ const CLIPS = [
   for (const clip of CLIPS) {
     if (ONLY.length && !ONLY.includes(clip.name)) continue;
     const t0 = Date.now();
-    const dir = path.join(OUT, clip.name + '-frames');
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(dir, { recursive: true });
+    const dir = fs.mkdtempSync(path.join(OUT, clip.name + '-frames-'));
     const page = await open(clip.query.replace('SEED_MASK', maskSeed));
     const frames = Math.round(clip.seconds * FPS), script = (clip.script || []).slice();
     const start = await page.evaluate(() => (window.game.events.length ? window.game.events[0].t : 0));
     let t = 0;
     for (let f = 0; f < frames; f++) {
-      while (script.length && f / FPS >= script[0][0]) await page.evaluate(k => window.game.press(k), script.shift()[1]);
+      // an entry is due at its second, or as soon as its condition is true
+      while (script.length && (typeof script[0][0] === 'number' ? f / FPS >= script[0][0] : await page.evaluate(c => eval(c), script[0][0]))) await page.evaluate(k => window.game.press(k), script.shift()[1]);
       // sway slowly across the front of the goalie, never round to the back
       if (clip.turn) await page.evaluate(([right, on]) => { window.game.hold('ArrowRight', right && on); window.game.hold('ArrowLeft', !right && on); }, [Math.floor((f / FPS + 1.5) / 3) % 2 === 0, f % 3 === 0]);
-      await page.evaluate(() => window.game.step(60 / 30));
-      await page.screenshot({ path: path.join(dir, String(f).padStart(5, '0') + '.jpg'), type: 'jpeg', quality: 90 });
-      if (f % 90 === 0) console.log(clip.name, 'frame', f, '/', frames, Math.round((Date.now() - t0) / 1000) + 's');
+      // 60 simulation steps a second: 2 and 3 in turn make 24 frames
+      await page.evaluate(n => window.game.step(n), f % 2 ? 3 : 2);
+      await page.screenshot({ path: path.join(dir, String(f).padStart(5, '0') + '.jpg'), type: 'jpeg', quality: 90, timeout: 120000 });
+      if (f % 48 === 0) console.log(clip.name, 'frame', f, '/', frames, Math.round((Date.now() - t0) / 1000) + 's');
     }
     // the sounds, rendered with the game's own synthesiser
     const wav = await page.evaluate(async ({ seconds }) => {
       const sr = 44100, ac = new OfflineAudioContext(1, Math.ceil(sr * seconds), sr);
-      const out = ac.createGain(); out.gain.value = 0.55; out.connect(ac.destination);
+      const out = ac.createGain(); out.gain.value = 1.0; out.connect(ac.destination);
       BlueAudio.crowd(ac, out, 0);
       for (const e of window.game.events) if (e.s !== 'click' && e.t < seconds) BlueAudio.play(e.s, ac, out, Math.max(0, e.t), e.k || 1);
       const data = (await ac.startRendering()).getChannelData(0);
@@ -93,8 +95,6 @@ const CLIPS = [
     const mp4 = path.join(OUT, clip.name + '.mp4');
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, '%05d.jpg'), '-i', wavPath,
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', mp4]);
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.rmSync(wavPath);
     console.log('WROTE', mp4, Math.round((Date.now() - t0) / 1000) + 's');
     await page.close();
   }

@@ -42,8 +42,7 @@ for (const src of %(order)s) {
 </html>
 """ % {"v": VERSION, "order": "[" + ", ".join("'%s'" % f for f in order) + "]"}
 
-shutil.rmtree(OUT, ignore_errors=True)
-os.makedirs(OUT)
+os.makedirs(OUT, exist_ok=True)  # files are written over; nothing is deleted
 for f in FILES:
     os.makedirs(os.path.dirname(os.path.join(OUT, f)), exist_ok=True)
     shutil.copy(os.path.join(GAME, f), os.path.join(OUT, f))
