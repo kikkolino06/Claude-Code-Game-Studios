@@ -65,7 +65,8 @@ const CLIPS = [
     let t = 0;
     for (let f = 0; f < frames; f++) {
       while (script.length && f / FPS >= script[0][0]) await page.evaluate(k => window.game.press(k), script.shift()[1]);
-      if (clip.turn) await page.evaluate(() => window.game.hold('ArrowRight', true));
+      // sway slowly across the front of the goalie, never round to the back
+      if (clip.turn) await page.evaluate(([right, on]) => { window.game.hold('ArrowRight', right && on); window.game.hold('ArrowLeft', !right && on); }, [Math.floor((f / FPS + 1.5) / 3) % 2 === 0, f % 3 === 0]);
       await page.evaluate(() => window.game.step(60 / 30));
       await page.screenshot({ path: path.join(dir, String(f).padStart(5, '0') + '.jpg'), type: 'jpeg', quality: 90 });
       if (f % 90 === 0) console.log(clip.name, 'frame', f, '/', frames, Math.round((Date.now() - t0) / 1000) + 's');
