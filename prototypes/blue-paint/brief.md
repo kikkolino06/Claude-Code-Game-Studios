@@ -60,6 +60,7 @@ Period 1 has shots you can read. Around shot 8 the top corners get hard, and lat
 - [x] Scoreboard, results and sounds for pads, glove, post and goal horn
 - [x] A deep catching glove that closes on the puck
 - [x] Diving saves
+- [x] A more realistic look: fabric and leather grain, cloth folds, ice reflections, arena and crowd, graphics setting
 
 ## Your systems
 - saving · in the slice *(guessed)*

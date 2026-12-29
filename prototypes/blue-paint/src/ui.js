@@ -24,7 +24,7 @@
   // ---------------------------------------------------------------- the menu
   const MODES = ['match', 'endless', 'shootout', 'training'];
   const LABEL = { match: 'Match', endless: 'Endless', shootout: 'Shootout', training: 'Training', left: 'Left', right: 'Right',
-    rookie: 'Rookie', pro: 'Pro', nhl: 'NHL (real)', any: 'Any', wrist: 'Wrist', snap: 'Snap', slap: 'Slap', backhand: 'Backhand', deke: 'Breakaway', onetimer: 'One-timer',
+    rookie: 'Rookie', pro: 'Pro', nhl: 'NHL (real)', auto: 'Auto', ultra: 'Ultra', fast: 'Fast', any: 'Any', wrist: 'Wrist', snap: 'Snap', slap: 'Slap', backhand: 'Backhand', deke: 'Breakaway', onetimer: 'One-timer',
     low: 'Along the ice', mid: 'Middle', high: 'Top shelf' };
   const BLURB = {
     match: 'Three periods. A goal only costs save percentage.',
@@ -43,15 +43,16 @@
     }
     r.push({ key: 'hand', name: 'Glove hand', values: ['left', 'right'] });
     r.push({ key: 'speed', name: 'Shot speed', values: ['rookie', 'pro', 'nhl'] });
+    r.push({ key: 'graphics', name: 'Graphics', values: ['auto', 'ultra', 'high', 'fast'] });
     r.push({ button: 'play', name: 'Play' }, { button: 'demo', name: 'Watch a demo' }, { button: 'gear', name: 'Gear room' });
     return r;
   }
 
   const rowRect = (i, row, list) => {
     const settings = list.filter(r => !r.button).length;
-    const y0 = 168;
-    if (!row.button) return { x: 62, y: y0 + i * 42, w: 396, h: 36 };
-    return { x: 62, y: y0 + settings * 42 + 12 + (i - settings) * 46, w: 396, h: 40 };
+    const y0 = 160;
+    if (!row.button) return { x: 62, y: y0 + i * 38, w: 396, h: 33 };
+    return { x: 62, y: y0 + settings * 38 + 10 + (i - settings) * 44, w: 396, h: 38 };
   };
 
   function change(st, row, dir) {

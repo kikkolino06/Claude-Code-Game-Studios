@@ -31,3 +31,31 @@
   tool: "tools/build_models.py"
   date: 2026-12-29
   ships: false
+- path: assets/textures/waffle_pique_cotton_normal.jpg
+  origin: cc0
+  source: {vendor: "Poly Haven", product: "waffle_pique_cotton (normal map, scaled to 512 px)", url: "https://polyhaven.com/a/waffle_pique_cotton"}
+  licence: {id: CC0-1.0}
+  tool: "curl, ffmpeg scale"
+  date: 2026-12-29
+  ships: true
+- path: assets/textures/brown_leather_normal.jpg
+  origin: cc0
+  source: {vendor: "Poly Haven", product: "brown_leather (normal map, scaled to 512 px)", url: "https://polyhaven.com/a/brown_leather"}
+  licence: {id: CC0-1.0}
+  tool: "curl, ffmpeg scale"
+  date: 2026-12-29
+  ships: true
+- path: assets/textures/leather_red_02_normal.jpg
+  origin: cc0
+  source: {vendor: "Poly Haven", product: "leather_red_02 (normal map, scaled to 512 px)", url: "https://polyhaven.com/a/leather_red_02"}
+  licence: {id: CC0-1.0}
+  tool: "curl, ffmpeg scale"
+  date: 2026-12-29
+  ships: true
+- path: assets/textures/poly_wool_herringbone_normal.jpg
+  origin: cc0
+  source: {vendor: "Poly Haven", product: "poly_wool_herringbone (normal map, scaled to 512 px)", url: "https://polyhaven.com/a/poly_wool_herringbone"}
+  licence: {id: CC0-1.0}
+  tool: "curl, ffmpeg scale"
+  date: 2026-12-29
+  ships: true

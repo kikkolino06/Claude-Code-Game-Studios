@@ -107,9 +107,9 @@ function sound(name, k = 1, delay = 0) {
 
 // ---- The game's own state ----------------------------------------------------------------
 let scene, simTime = 0;
-let settings = { mode: 'match', shots: 30, hand: 'left', speed: 'nhl', drill: { type: 'any', spot: 'any', height: 'any' } };
+let settings = { mode: 'match', shots: 30, hand: 'left', speed: 'nhl', graphics: 'auto', drill: { type: 'any', spot: 'any', height: 'any' } };
 try { const saved = JSON.parse(localStorage.getItem('blue-paint') || 'null'); if (saved) settings = Object.assign(settings, saved); } catch (e) { /* no storage */ }
-for (const k of ['mode', 'hand', 'speed']) if (params.get(k)) settings[k] = params.get(k);
+for (const k of ['mode', 'hand', 'speed', 'graphics']) if (params.get(k)) settings[k] = params.get(k);
 if (params.get('shots')) settings.shots = Number(params.get('shots'));
 // cam=broadcast is a side camera used by tools/record_clips.js for the clips
 const view = { first: params.get('view') !== 'net', xray: params.get('xray') === '1', yaw: 0, pitch: -0.2, broadcast: params.get('cam') === 'broadcast' };
@@ -198,10 +198,23 @@ function netCamera() {
 
 // ---- Putting the simulation on screen -----------------------------------------------------
 let lastDraw = 0;
+// graphics on Auto start High and step down if frames come too slowly
+let autoLevel = 'high', slow = 0, lastFrame = 0;
+function graphics() {
+  if (!BlueWorld.ready) return;
+  const want = settings.graphics === 'auto' ? autoLevel : settings.graphics;
+  if (BlueWorld.quality !== want) BlueWorld.setQuality(want);
+  const now = performance.now(), took = now - lastFrame;
+  lastFrame = now;
+  if (params.get('manual') === '1' || settings.graphics !== 'auto' || autoLevel === 'fast' || took > 500 || document.visibilityState !== 'visible') return;
+  slow = took > 30 ? slow + 1 : Math.max(0, slow - 2);
+  if (slow > 90) { autoLevel = 'fast'; slow = 0; }
+}
 function drawWorld() {
   const S = game.S, now = simTime, dt = Math.max(0, Math.min(0.1, now - lastDraw));
   lastDraw = now;
   const w = BlueWorld;
+  graphics();
   w.goalie.group.visible = true;
   w.apply(w.goalie, S.goalie.pose.nodes);
   w.place(w.goalie, S.goalie.x, S.goalie.z, S.goalie.yaw, S.mirror);
@@ -212,7 +225,10 @@ function drawWorld() {
     w.apply(rig, sk.pose.nodes);
     w.place(rig, sk.x, sk.z, sk.yaw, sk.hand);
   }
-  w.setPuck(S.puck.p, S.puck.visible);
+  let lie = null; // a caught puck lies flat in the pocket
+  if (S.puck.held && S.caughtAt) lie = new THREE.Vector3(0, 0, 1).applyMatrix3(new THREE.Matrix3().setFromMatrix4(BlueGame.goalieMatrix(S).multiply(S.goalie.pose.nodes.g_catcher))).normalize();
+  w.setPuck(S.puck.p, S.puck.visible, lie);
+  w.setScore(S.saves, S.goals, S.settings.mode.toUpperCase());
   w.trail(S.puck.p, scene === 'play' && S.puck.live && !S.puck.inNet ? S.puck.v : null);
   w.update(dt);
   if (view.broadcast) broadcastCamera(); else if (view.first) maskCamera(Math.max(dt, STEP)); else netCamera();
@@ -224,6 +240,7 @@ function drawWorld() {
 // the goalie standing for the menu and the gear room
 function showcase(layer, x, z, facing) {
   const w = BlueWorld, V = (a, b, c) => new THREE.Vector3(a, b, c);
+  graphics();
   const pose = BluePose.goalie({ b: 0, tall: 1, glove: V(0.43, 0.93, 0.24), block: V(-0.38, 1.12, 0.36), look: V(0, 1.45, 6) }, window.MODEL_BODY);
   w.goalie.group.visible = true;
   w.apply(w.goalie, pose.nodes);
@@ -282,6 +299,8 @@ const scenes = {
         }
       }
       S.input = demo ? game.autoInput() : humanInput();
+      // in a demo, Q and E still make the goalie dive (the clips use this)
+      if (demo && (pressed('KeyQ') || pressed('KeyE'))) S.input.dive = pressed('KeyQ') ? 1 : -1;
       game.step(dt);
     },
     draw() {

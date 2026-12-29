@@ -26,7 +26,7 @@ import numpy as np
 
 import bpy  # must come first: it provides bmesh and mathutils
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 IN = 0.0254
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -183,7 +183,7 @@ def texmat(name, a, rough, metal=0.0, double=False):
     return m
 
 
-SLATE, SLATE_D, SLATE_L = (0.175, 0.232, 0.295), (0.105, 0.140, 0.185), (0.285, 0.360, 0.440)
+SLATE, SLATE_D, SLATE_L = (0.128, 0.172, 0.228), (0.072, 0.098, 0.134), (0.222, 0.285, 0.358)
 
 
 def paint_jersey():
@@ -317,6 +317,71 @@ paint_mask()
 paint_paddle()
 
 
+# ---------------------------------------------------------------- surfaces
+# CC0 scans from Poly Haven give the grain; their sources are in assets/provenance.yaml.
+TEXTURES = os.path.join(ASSETS, "textures")
+SCANS = {}
+
+
+def scan(name):
+    if name not in SCANS:
+        img = bpy.data.images.load(os.path.join(TEXTURES, name + "_normal.jpg"))
+        img.colorspace_settings.name = "Non-Color"
+        img.pack()
+        SCANS[name] = img
+    return SCANS[name]
+
+
+def grain(material, name, tile, strength):
+    """A normal map laid on the second UV set, which is measured in metres."""
+    m = MATS[material]
+    nt = m.node_tree
+    uv = nt.nodes.new("ShaderNodeUVMap")
+    uv.uv_map = "detail"
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = (1 / tile, 1 / tile, 1)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = scan(name)
+    normal = nt.nodes.new("ShaderNodeNormalMap")
+    normal.uv_map = "detail"
+    normal.inputs["Strength"].default_value = strength
+    nt.links.new(uv.outputs["UV"], mapping.inputs["Vector"])
+    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], normal.inputs["Color"])
+    nt.links.new(normal.outputs["Normal"], nt.nodes["Principled BSDF"].inputs["Normal"])
+
+
+def finish(material, coat=0.0, coat_rough=0.1, sheen=0.0, rough=None):
+    b = MATS[material].node_tree.nodes["Principled BSDF"]
+    b.inputs["Coat Weight"].default_value = coat
+    b.inputs["Coat Roughness"].default_value = coat_rough
+    if sheen:
+        b.inputs["Sheen Weight"].default_value = sheen
+        b.inputs["Sheen Roughness"].default_value = 0.55
+        b.inputs["Sheen Tint"].default_value = (0.35, 0.45, 0.6, 1.0)
+    if rough is not None:
+        b.inputs["Roughness"].default_value = rough
+
+
+for name in ("jerseytex", "sleevetex", "trim", "jersey", "oppjersey", "opptrim", "tapewhite"):
+    grain(name, "waffle_pique_cotton", 0.075, 0.42)
+for name in ("pants", "oppdark", "strap", "armor", "armorface"):
+    grain(name, "poly_wool_herringbone", 0.11, 0.6)
+for name in ("pad", "padface", "blockertex", "glovetex", "padtrim", "leather"):
+    grain(name, "leather_red_02", 0.20, 0.42)
+grain("palm", "brown_leather", 0.17, 1.0)
+for name in ("jerseytex", "sleevetex"):
+    finish(name, sheen=0.04, rough=0.86)
+for name in ("maskshell", "masktex", "maskart"):
+    finish(name, coat=0.75, coat_rough=0.07)
+for name in ("pad", "padface", "blockertex", "glovetex", "padtrim"):
+    finish(name, coat=0.22, coat_rough=0.22, rough=0.46)
+for name in ("plastic", "stick", "paddletex"):
+    finish(name, coat=0.7, coat_rough=0.10)
+
+CYLINDRICAL = ("jerseytex", "sleevetex", "pants", "trim", "oppjersey", "oppdark", "jersey")
+
+
 def uv_of(material, nd, p):
     """Where a point of a painted piece lands on its sheet (p in the node's own space)."""
     if material in ("jerseytex", "sleevetex"):
@@ -382,14 +447,63 @@ def superellipse(a, rx, rz, e):
     return (rx * math.copysign(abs(c) ** (2 / e), c), rz * math.copysign(abs(s) ** (2 / e), s))
 
 
-def loft(nd, sections, m, n=28, layer="gear", caps=True, axis="y", face_mat=None):
+def resample(sections, count):
+    """Evenly spaced rings along the same outline, for cloth that has to fold."""
+    lengths = [0.0]
+    for a, b in zip(sections, sections[1:]):
+        lengths.append(lengths[-1] + abs(b[0] - a[0]))
+    out, k = [], 0
+    for i in range(count):
+        d = lengths[-1] * i / (count - 1)
+        while k < len(sections) - 2 and d > lengths[k + 1]:
+            k += 1
+        f = 0 if lengths[k + 1] == lengths[k] else (d - lengths[k]) / (lengths[k + 1] - lengths[k])
+        out.append(tuple(x + (y - x) * f for x, y in zip(sections[k], sections[k + 1])))
+    return out
+
+
+def fbm(x, y, z):
+    return noise.noise(Vector((x, y, z)))
+
+
+def cloth_noise(a, y, big=0.0030, small=0.0011):
+    x, z = math.cos(a), math.sin(a)
+    return big * fbm(x * 2.3, y * 10.0, z * 2.3) + small * fbm(x * 7.0, y * 27.0, z * 7.0)
+
+
+def torso_folds(a, y):
+    x, z = math.cos(a), math.sin(a)
+    d = cloth_noise(a, y, 0.0040, 0.0013)
+    waist = max(0.0, 1.0 - abs(y - 0.035) / 0.095)  # bunched above the pants
+    d += 0.0075 * waist * math.sin(y * 150.0 + 4.5 * fbm(x * 3, y * 4, z * 3))
+    pit = max(0.0, 1.0 - abs(y - 0.33) / 0.12)  # pulled creases under the arms
+    d += 0.0078 * abs(x) ** 3 * pit * math.sin((y + abs(z) * 0.11) * 125.0 + 2.0 * fbm(x * 5, y * 5, z * 5))
+    return d
+
+
+def crease_at(y0, reach=0.075, depth=0.0050):
+    """Folds that gather around one height: an elbow, a knee, a hip."""
+    def folds(a, y):
+        x, z = math.cos(a), math.sin(a)
+        near = max(0.0, 1.0 - abs(y - y0) / reach)
+        return cloth_noise(a, y, 0.0017, 0.0006) + depth * near * math.sin(y * 165.0 + 3.0 * a + 4.0 * fbm(x * 4, y * 6, z * 4))
+    return folds
+
+
+def loft(nd, sections, m, n=28, layer="gear", caps=True, axis="y", face_mat=None, folds=None, rings_n=0):
     """sections: (t, ra, rb, ca, cb, exp). axis y: rings in x/z at height t.
     axis z: rings in x/y at depth t. axis x: rings in y/z at side position t."""
     verts, faces = [], []
+    if folds:
+        sections = resample(sections, rings_n)
     for (t, ra, rb, ca, cb, e) in sections:
         for i in range(n):
             a = 2 * math.pi * i / n
             u, w = superellipse(a, ra, rb, e)
+            if folds:
+                ln = math.hypot(u, w) or 1.0
+                push = folds(math.atan2(w, u), t)
+                u, w = u + u / ln * push, w + w / ln * push
             if axis == "y":
                 verts.append((ca + u, t, cb + w))
             elif axis == "z":
@@ -854,8 +968,8 @@ def chest():
     loft(nd, [(-0.105, 0.232, 0.178, 0, -0.008, 2.8), (-0.015, 0.222, 0.168, 0, -0.002, 2.7), (0.080, 0.222, 0.166, 0, 0.004, 2.6),
               (0.200, 0.252, 0.185, 0, 0.008, 2.8), (0.320, 0.290, 0.185, 0, 0.006, 3.0),
               (0.415, 0.305, 0.160, 0, -0.004, 3.0), (0.475, 0.250, 0.128, 0, -0.010, 2.5),
-              (0.512, 0.118, 0.092, 0, -0.008, 2.2), (0.524, 0.074, 0.070, 0, -0.004, 2)], "jerseytex", n=56, layer="jersey")
-    loft(nd, [(-0.108, 0.235, 0.181, 0, -0.008, 2.8), (-0.078, 0.232, 0.177, 0, -0.007, 2.8)], "trim", n=56, layer="jersey", caps=False)
+              (0.512, 0.118, 0.092, 0, -0.008, 2.2), (0.524, 0.074, 0.070, 0, -0.004, 2)], "jerseytex", n=104, layer="jersey", folds=torso_folds, rings_n=72)
+    loft(nd, [(-0.108, 0.239, 0.185, 0, -0.008, 2.8), (-0.078, 0.236, 0.181, 0, -0.007, 2.8)], "trim", n=56, layer="jersey", caps=False)
     tube(nd, [(0.072 * math.cos(a), 0.524, -0.004 + 0.068 * math.sin(a)) for a in [i * math.pi / 16 for i in range(32)]], 0.012, "trim", 8, closed=True, layer="jersey")
     # neck guard
     loft(nd, [(0.500, 0.074, 0.070, 0, -0.004, 2), (0.565, 0.062, 0.060, 0, -0.002, 2)], "armor", n=28, caps=False)
@@ -869,8 +983,8 @@ def chest():
     for i, ln in enumerate((0.050, 0.064, 0.044)):
         y = 0.259 + i * 0.020
         prism(nd, [(-0.040 - ln * 0.5, y), (-0.018, y + 0.006), (-0.018, y + 0.015), (-0.040 - ln * 0.5, y + 0.007)], z - 0.004, z + 0.003, "silver", 0.001, layer="jersey")
-    text_mesh(nd, "31", 0.215, (0, 0.270, -0.195), "silver", facing=-1)
-    text_mesh(nd, "KEEPER", 0.052, (0, 0.415, -0.172), "silver", facing=-1)
+    text_mesh(nd, "31", 0.215, (0, 0.270, -0.207), "silver", facing=-1)
+    text_mesh(nd, "KEEPER", 0.052, (0, 0.415, -0.185), "silver", facing=-1)
     # ------------- chest and arm protector (rule 11.3), under the jersey
     loft(nd, [(0.030, 0.150, 0.100, 0, 0.000, 3), (0.170, 0.190, 0.128, 0, 0.006, 3), (0.330, 0.228, 0.130, 0, 0.004, 3),
               (0.420, 0.225, 0.110, 0, -0.008, 2.8), (0.480, 0.120, 0.080, 0, -0.008, 2.4)], "armor", n=36, layer="armor")
@@ -894,7 +1008,7 @@ def arm(side):
     nd = "g_uparm_" + s
     ellipsoid(nd, (-side * 0.008, -0.010, 0), (0.108, 0.098, 0.108), "sleevetex", 28, 18, layer="jersey")
     loft(nd, [(0.045, 0.046, 0.046, -side * 0.012, 0, 2), (0.015, 0.098, 0.100, 0, 0, 2.2), (-0.110, 0.094, 0.097, 0, 0, 2.3),
-              (-0.230, 0.080, 0.082, 0, 0, 2.3), (-L1, 0.074, 0.076, 0, 0, 2.3)], "sleevetex", n=32, layer="jersey")
+              (-0.230, 0.080, 0.082, 0, 0, 2.3), (-L1, 0.074, 0.076, 0, 0, 2.3)], "sleevetex", n=64, layer="jersey", folds=crease_at(-L1 + 0.035), rings_n=40)
     for k, (y, w) in enumerate(((-0.055, 5.5 * IN), (-0.145, 5.0 * IN), (-0.235, 4.5 * IN))):
         box(nd, (0, y, 0.012), (w, 0.082, 0.085), "armorface" if k % 2 else "armor", 0.026, layer="armor")
     ellipsoid(nd, (0, -L1, -0.008), (3.0 * IN, 0.075, 3.2 * IN), "armorface", 18, 12, layer="armor")
@@ -902,7 +1016,7 @@ def arm(side):
     nd = "g_forearm_" + s
     ellipsoid(nd, (0, 0.008, 0), (0.079, 0.074, 0.081), "sleevetex", 28, 18, layer="jersey")  # a rounded elbow
     loft(nd, [(0.030, 0.058, 0.060, 0, 0, 2.2), (0.000, 0.077, 0.079, 0, 0, 2.3), (-0.110, 0.072, 0.074, 0, 0, 2.3),
-              (-0.215, 0.058, 0.060, 0, 0, 2.3), (-L2 + 0.015, 0.050, 0.052, 0, 0, 2.3)], "sleevetex", n=32, layer="jersey")
+              (-0.215, 0.058, 0.060, 0, 0, 2.3), (-L2 + 0.015, 0.050, 0.052, 0, 0, 2.3)], "sleevetex", n=64, layer="jersey", folds=crease_at(-0.030), rings_n=36)
     for k, (y, w) in enumerate(((-0.060, 4.5 * IN), (-0.140, 4.2 * IN), (-0.215, 4.0 * IN))):
         box(nd, (0, y, 0.006), (w * 0.92, 0.074, 0.074), "armor" if k % 2 else "armorface", 0.022, layer="armor")
     MEASURE["bicepPadIn"] = 5.5
@@ -913,7 +1027,7 @@ def pelvis():
     nd = "g_pelvis"
     loft(nd, [(-0.085, 0.140, 0.128, 0, -0.012, 2.6), (-0.030, 0.222, 0.176, 0, -0.018, 3.0),
               (0.060, 0.230, 0.182, 0, -0.014, 3.0), (0.150, 0.204, 0.156, 0, 0.000, 2.7),
-              (0.185, 0.192, 0.144, 0, 0.000, 2.6)], "pants", n=40)
+              (0.185, 0.192, 0.144, 0, 0.000, 2.6)], "pants", n=80, folds=crease_at(-0.02, 0.10, 0.0055), rings_n=30)
     loft(nd, [(0.135, 0.196, 0.152, 0, -0.001, 2.7), (0.178, 0.186, 0.142, 0, 0.000, 2.6)], "leather", n=40, caps=False)
     for sx in (-1, 1):
         tube(nd, smooth_path([(sx * 0.231, -0.05, -0.018), (sx * 0.238, 0.06, -0.014), (sx * 0.212, 0.135, -0.002)], 5), 0.009, "padtrim", 8)
@@ -925,7 +1039,7 @@ def leg(side):
     L1, L2 = BODY["thigh"], BODY["shin"]
     nd = "g_thigh_" + s
     loft(nd, [(0.020, 0.085, 0.110, 0, -0.010, 2.6), (-0.070, 0.114, 0.128, 0, 0.000, 3), (-0.220, 0.110, 0.114, 0, 0.004, 3),
-              (-0.330, 0.104, 0.098, 0, 0.004, 3), (-0.345, 0.092, 0.086, 0, 0.004, 3)], "pants", n=32)
+              (-0.330, 0.104, 0.098, 0, 0.004, 3), (-0.345, 0.092, 0.086, 0, 0.004, 3)], "pants", n=64, folds=crease_at(-0.06, 0.11, 0.005), rings_n=32)
     # thigh guard: at most 9 in wide, 8 to 11 in long
     w, ln = 9.0 * IN, 10.0 * IN
     verts, faces = [], []
@@ -948,7 +1062,7 @@ def leg(side):
 
     nd = "g_shin_" + s
     loft(nd, [(0.030, 0.055, 0.058, 0, 0, 2), (-0.040, 0.066, 0.068, 0, -0.004, 2.2), (-0.150, 0.068, 0.074, 0, -0.012, 2.2),
-              (-0.300, 0.050, 0.052, 0, -0.004, 2.2), (-L2 + 0.02, 0.043, 0.046, 0, 0, 2.2)], "trim", n=28, layer="jersey")
+              (-0.300, 0.050, 0.052, 0, -0.004, 2.2), (-L2 + 0.02, 0.043, 0.046, 0, 0, 2.2)], "trim", n=48, layer="jersey", folds=crease_at(-L2 + 0.07, 0.07, 0.0035), rings_n=36)
     for y, r in ((-0.190, 0.0655), (-0.245, 0.0585)):
         loft(nd, [(y, r, r + 0.004, 0, -0.008, 2.2), (y - 0.022, r - 0.003, r + 0.001, 0, -0.008, 2.2)], "jersey", n=28, layer="jersey", caps=False)
     # knee guard (rule 11.5: 9 in or less, strapped)
@@ -1140,7 +1254,7 @@ def shooter():
                       (0.090, 0.178, 0.140, 0, -0.005, 2.8), (0.170, 0.155, 0.115, 0, 0, 2.6)], "oppdark", n=32)
     nd = "s_chest"
     loft(nd, [(-0.020, 0.172, 0.122, 0, 0, 2.6), (0.150, 0.190, 0.138, 0, 0.004, 2.6), (0.320, 0.240, 0.150, 0, 0.002, 2.7),
-              (0.420, 0.250, 0.130, 0, -0.006, 2.7), (0.485, 0.150, 0.096, 0, -0.008, 2.3), (0.520, 0.070, 0.066, 0, -0.004, 2)], "oppjersey", n=40)
+              (0.420, 0.250, 0.130, 0, -0.006, 2.7), (0.485, 0.150, 0.096, 0, -0.008, 2.3), (0.520, 0.070, 0.066, 0, -0.004, 2)], "oppjersey", n=56, folds=torso_folds, rings_n=40)
     for y0, y1, m in ((-0.014, 0.030, "opptrim"), (0.042, 0.062, "tapewhite")):
         loft(nd, [(y0, 0.176, 0.126, 0, 0.001, 2.6), (y1, 0.180, 0.130, 0, 0.002, 2.6)], m, n=40, caps=False)
     for y in (0.296,):
@@ -1157,18 +1271,18 @@ def shooter():
         tube(nd, smooth_path([(sx * 0.082, 0.15, 0.02), (sx * 0.055, 0.075, 0.07), (0, 0.045, 0.085)], 6), 0.004, "oppdark", 6)
     L1, L2, T, S = BODY["upperArm"], BODY["forearm"], BODY["thigh"], BODY["shin"]
     for s in ("L", "R"):
-        loft("s_uparm_" + s, [(0.040, 0.050, 0.050, 0, 0, 2), (0.000, 0.080, 0.082, 0, 0, 2.2), (-L1, 0.058, 0.060, 0, 0, 2.3)], "oppjersey", n=20)
+        loft("s_uparm_" + s, [(0.040, 0.050, 0.050, 0, 0, 2), (0.000, 0.080, 0.082, 0, 0, 2.2), (-L1, 0.058, 0.060, 0, 0, 2.3)], "oppjersey", n=36, folds=crease_at(-L1 + 0.04), rings_n=22)
         loft("s_uparm_" + s, [(-0.20, 0.0680, 0.0700, 0, 0, 2.3), (-0.245, 0.064, 0.066, 0, 0, 2.3)], "opptrim", n=20, caps=False)
-        loft("s_forearm_" + s, [(0.025, 0.052, 0.054, 0, 0, 2.2), (-0.060, 0.058, 0.060, 0, 0, 2.3), (-L2 + 0.04, 0.042, 0.044, 0, 0, 2.3)], "oppjersey", n=20)
+        loft("s_forearm_" + s, [(0.025, 0.052, 0.054, 0, 0, 2.2), (-0.060, 0.058, 0.060, 0, 0, 2.3), (-L2 + 0.04, 0.042, 0.044, 0, 0, 2.3)], "oppjersey", n=36, folds=crease_at(-0.03), rings_n=20)
         nd = "s_glove_" + s
         loft(nd, [(-0.060, 0.050, 0.048, 0, 0, 3), (0.000, 0.042, 0.040, 0, 0, 3), (0.040, 0.058, 0.044, 0, 0, 3),
                   (0.095, 0.054, 0.042, 0, 0, 3), (0.125, 0.032, 0.026, 0, 0, 2.6)], "oppdark", n=24)
         for i in range(4):
             box(nd, (-0.036 + i * 0.024, 0.078, 0.042), (0.020, 0.060, 0.016), "opptrim" if i % 2 else "oppdark", 0.006)
-        loft("s_thigh_" + s, [(0.020, 0.080, 0.095, 0, 0, 2.5), (-0.080, 0.100, 0.108, 0, 0, 3), (-0.310, 0.086, 0.084, 0, 0, 3)], "oppdark", n=24)
+        loft("s_thigh_" + s, [(0.020, 0.080, 0.095, 0, 0, 2.5), (-0.080, 0.100, 0.108, 0, 0, 3), (-0.310, 0.086, 0.084, 0, 0, 3)], "oppdark", n=36, folds=crease_at(-0.07, 0.11, 0.0045), rings_n=20)
         loft("s_thigh_" + s, [(-0.29, 0.062, 0.064, 0, 0, 2), (-T, 0.056, 0.058, 0, 0, 2)], "oppjersey", n=20)
         nd = "s_shin_" + s
-        loft(nd, [(0.030, 0.058, 0.064, 0, 0, 2), (-0.120, 0.064, 0.072, 0, -0.008, 2.2), (-S + 0.02, 0.042, 0.046, 0, 0, 2.2)], "oppjersey", n=24)
+        loft(nd, [(0.030, 0.058, 0.064, 0, 0, 2), (-0.120, 0.064, 0.072, 0, -0.008, 2.2), (-S + 0.02, 0.042, 0.046, 0, 0, 2.2)], "oppjersey", n=36, folds=crease_at(-S + 0.07, 0.07, 0.003), rings_n=24)
         for y, r in ((-0.20, 0.060), (-0.25, 0.055)):
             loft(nd, [(y, r, r + 0.004, 0, -0.006, 2.2), (y - 0.022, r - 0.002, r + 0.002, 0, -0.006, 2.2)], "opptrim", n=24, caps=False)
         skate("s_skate_" + s, "leather", "oppdark", goalie=False)
@@ -1272,16 +1386,32 @@ for (nd, layer, m), (verts, faces) in GEO.items():
     bm.to_mesh(me)
     bm.free()
     me.materials.append(MATS[m])
-    if uv_of(m, nd, Vector((0, 0, 0))) is not None:
-        layer_uv = me.uv_layers.new(name="UVMap")
-        for poly in me.polygons:
-            uvs = []
-            for li in poly.loop_indices:
-                co = me.vertices[me.loops[li].vertex_index].co
-                uvs.append(uv_of(m, nd, Vector((co.x, co.z, -co.y))))  # back to game space
-            wraps = m in ("jerseytex", "sleevetex", "masktex") and max(u for u, _ in uvs) - min(u for u, _ in uvs) > 0.5
-            for li, (u, v) in zip(poly.loop_indices, uvs):
-                layer_uv.data[li].uv = (u + 1 if wraps and u < 0.5 else u, v)
+    painted = uv_of(m, nd, Vector((0, 0, 0))) is not None
+    me.uv_layers.new(name="UVMap")
+    me.uv_layers.new(name="detail")
+    main, detail = me.uv_layers["UVMap"], me.uv_layers["detail"]
+    round_r = 0.16
+    for poly in me.polygons:
+        pts = [me.vertices[me.loops[li].vertex_index].co for li in poly.loop_indices]
+        pts = [Vector((c.x, c.z, -c.y)) for c in pts]  # back to game space
+        if m in CYLINDRICAL:
+            metres = [(math.atan2(q.x, q.z) * round_r, q.y) for q in pts]
+            if max(u for u, _ in metres) - min(u for u, _ in metres) > math.pi * round_r:
+                metres = [(u + 2 * math.pi * round_r if u < 0 else u, v) for u, v in metres]
+        else:
+            n = poly.normal
+            n = Vector((n.x, n.z, -n.y))
+            axis = max(range(3), key=lambda i: abs(n[i]))
+            metres = [(q.z, q.y) if axis == 0 else (q.x, q.z) if axis == 1 else (q.x, q.y) for q in pts]
+        design = metres
+        if painted:
+            design = [uv_of(m, nd, q) for q in pts]
+            if m in ("jerseytex", "sleevetex", "masktex") and max(u for u, _ in design) - min(u for u, _ in design) > 0.5:
+                design = [(u + 1 if u < 0.5 else u, v) for u, v in design]
+        for li, d, t in zip(poly.loop_indices, design, metres):
+            main.data[li].uv = d
+            detail.data[li].uv = t
+    main.active_render = True
     for p in me.polygons:
         p.use_smooth = True
     me.set_sharp_from_angle(angle=math.radians(42))
